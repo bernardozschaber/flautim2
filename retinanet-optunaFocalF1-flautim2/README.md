@@ -16,8 +16,15 @@ upload/
   RetinaDataset.py      dataset (sem a classe base da flautim)
   RetinaModel.py        nn.Module + ParametersMixin (antes flautim Model)
   RetinaExperiment.py   treino/validação/teste + run() local (antes flautim Experiment)
-  Dataset/              copiar aqui: Annotation.csv + images/  (não versionado)
+  Dataset/              (não versionado)
+    Annotation.csv      filename,xmin,ymin,xmax,ymax,label
+    images/             as lâminas .jpg
+    view.py             visualização local; o treino não usa
 ```
+
+O `main.py` lê sempre de `upload/Dataset/` e, logo no início, confere se
+`Annotation.csv` e `images/` estão lá. Se faltar algo, o job para na hora com
+`ERRO FATAL: faltando no upload: [...]` no log.
 
 ## O que mudou em relação à Flautim 1
 
@@ -28,7 +35,7 @@ upload/
 | `fl.log(...)`                               | `print` no stdout (vira o `output.txt`)          |
 | `context.filesystem.output_path`            | `OUTPUT_DIR` = `../output` ao lado de `upload/`  |
 | `flautim.pytorch.Dataset/Model/Experiment`  | classes comuns; `Experiment.run()` reescrito     |
-| dataset em `/home/flautim_workplace/...`    | `upload/Dataset/` (ou `RETINA_DATASET_PATH`)     |
+| dataset em `/home/flautim_workplace/...`    | `upload/Dataset/`                                |
 
 ## Saídas (`OUTPUT_DIR`)
 

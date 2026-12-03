@@ -46,6 +46,7 @@ import sys
 import tempfile
 import time
 from functools import partial
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -60,15 +61,13 @@ from fl_common import CODE_DIR, OUTPUT_DIR, RetinaError, etapa, log, log_erro
 
 NOME_EXPERIMENTO = "retinanet-optunaFocalF1-flautim2"
 
-# Na Flautim 2.0 o dataset sobe junto com o codigo, na pasta de upload:
-# upload/Dataset/Annotation.csv + upload/Dataset/images/. RETINA_DATASET_PATH
-# tem prioridade; os caminhos da Flautim 1 ficam como ultimo recurso.
-DATASET_PATH = os.getenv("RETINA_DATASET_PATH")
-CANDIDATOS_DATASET = [DATASET_PATH] if DATASET_PATH else [
-    str(CODE_DIR),
-    os.getcwd(),
-    "/home/flautim_workplace/datasets/db_tb/Dataset/",
-]
+# Na Flautim 2.0 o dataset sobe junto com o codigo, dentro da pasta de
+# upload:
+#   upload/Dataset/Annotation.csv
+#   upload/Dataset/images/*.jpg
+#   upload/Dataset/view.py   (visualizacao; o treino nao usa)
+# RETINA_DATASET_PATH so serve para apontar outro lugar num teste.
+DATASET_PATH = Path(os.getenv("RETINA_DATASET_PATH") or CODE_DIR / "Dataset")
 
 # Parametros do dataset ficam FIXOS na busca: mudar a escala ou o lado
 # do ladrilho obrigaria a reler e reescalar as 200 laminas a cada trial.
@@ -374,18 +373,32 @@ if __name__ == "__main__":
         log_erro("sem optuna nao ha busca", erro)
         raise SystemExit(1)
 
-    caminho_dataset = None
-    for candidato in CANDIDATOS_DATASET:
-        try:
-            caminho_dataset = RetinaDataset.resolve_dataset_path(candidato)
-            break
-        except RetinaError as erro:
-            log(f"rtn/run > dataset nao esta em {candidato}: {erro}")
-    if caminho_dataset is None:
+    # Confere a pasta Dataset/ antes de montar o dataset, para um upload
+    # incompleto falhar ja no inicio com a causa no log.
+    anotacao = DATASET_PATH / "Annotation.csv"
+    pasta_imagens = DATASET_PATH / "images"
+    if DATASET_PATH.is_dir():
+        conteudo = sorted(p.name for p in DATASET_PATH.iterdir())
+        jpgs = (
+            sum(1 for p in pasta_imagens.rglob("*") if p.suffix.lower() in (".jpg", ".jpeg"))
+            if pasta_imagens.is_dir() else 0
+        )
         log(
-            "rtn/run > ERRO FATAL: dataset nao encontrado. Envie a pasta Dataset/ "
-            "(Annotation.csv + images/) dentro da pasta de upload, ou defina "
-            "RETINA_DATASET_PATH",
+            f"rtn/run > pasta do dataset: {DATASET_PATH}",
+            details=f"conteudo={conteudo}; imagens .jpg em images/={jpgs}",
+        )
+    faltando = [
+        nome for nome, ok in (
+            ("Dataset/", DATASET_PATH.is_dir()),
+            ("Dataset/Annotation.csv", anotacao.is_file()),
+            ("Dataset/images/", pasta_imagens.is_dir()),
+        ) if not ok
+    ]
+    if faltando:
+        log(
+            f"rtn/run > ERRO FATAL: faltando no upload: {faltando} (procurado em "
+            f"{DATASET_PATH}). A pasta de upload precisa ter Dataset/Annotation.csv "
+            "e Dataset/images/ com as imagens .jpg",
             object="dataset",
         )
         raise SystemExit(1)
@@ -393,7 +406,7 @@ if __name__ == "__main__":
     try:
         with etapa("construcao do Dataset", object="dataset"):
             dataset = RetinaDataset.RetinaDataset(
-                dataset_path=str(caminho_dataset),
+                dataset_path=str(DATASET_PATH),
                 tile_size=TILE_SIZE,
                 tile_overlap=TILE_OVERLAP,
                 crops_per_image=CROPS_PER_IMAGE,

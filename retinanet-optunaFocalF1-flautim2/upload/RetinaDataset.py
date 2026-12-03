@@ -102,6 +102,7 @@ def resolve_dataset_path(base):
     )
 
 
+EXTENSOES_IMAGEM = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
 COLUNAS_OBRIGATORIAS = {"filename", "xmin", "ymin", "xmax", "ymax"}
 
 
@@ -608,8 +609,10 @@ class RetinaDataset:
         with etapa("indexar as imagens recursivamente", object="dataset"):
             self.indice_imagens = {}
             nomes_repetidos = 0
+            # So imagens: a pasta do upload pode trazer outros arquivos
+            # (.DS_Store, scripts), que nao sao lamina nenhuma.
             for caminho in self.image_dir.rglob("*"):
-                if caminho.is_file():
+                if caminho.is_file() and caminho.suffix.lower() in EXTENSOES_IMAGEM:
                     if caminho.name in self.indice_imagens:
                         nomes_repetidos += 1
                     else:
