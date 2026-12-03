@@ -15,12 +15,19 @@ from pathlib import Path
 
 import torch
 
-# Mesmo lugar do modelo do Pedro: a pasta "output" ao lado da pasta do
-# codigo. RETINA_OUTPUT_DIR sobrescreve, caso a plataforma use outro lugar.
-OUTPUT_DIR = Path(
-    os.getenv("RETINA_OUTPUT_DIR")
-    or Path(__file__).resolve().parent.parent / "output"
-)
+# A Flautim 2.0 monta o upload em /workspace e recolhe as saidas de
+# /output (onde tambem grava o output.txt). Sem /output (rodando local),
+# usa a pasta "output" ao lado da pasta do codigo, como o modelo do Pedro.
+# RETINA_OUTPUT_DIR sobrescreve as duas.
+def _pasta_saida():
+    if os.getenv("RETINA_OUTPUT_DIR"):
+        return Path(os.environ["RETINA_OUTPUT_DIR"])
+    if os.path.isdir("/output") and os.access("/output", os.W_OK):
+        return Path("/output")
+    return Path(__file__).resolve().parent.parent / "output"
+
+
+OUTPUT_DIR = _pasta_saida()
 CODE_DIR = Path(__file__).resolve().parent
 
 

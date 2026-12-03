@@ -363,6 +363,14 @@ if __name__ == "__main__":
             f"codigo={CODE_DIR} output={OUTPUT_DIR}"
         ),
     )
+    if not torch.cuda.is_available():
+        # O pip pode instalar um torch para uma versao de CUDA mais nova que
+        # o driver do no; ai a GPU some e o treino cai, calado, para a CPU.
+        log(
+            "rtn/run > AVISO: torch nao enxerga GPU; o treino vai rodar na CPU "
+            f"(torch {torch.__version__}, CUDA do torch={torch.version.cuda}). "
+            "Se o job pediu GPU, confira a compatibilidade do driver"
+        )
     if torch.cuda.is_available():
         livre, total = torch.cuda.mem_get_info()
         log(
