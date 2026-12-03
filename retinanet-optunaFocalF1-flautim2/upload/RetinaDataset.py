@@ -572,6 +572,7 @@ class RetinaDataset:
         scale=None,
         max_images=None,
         seed=42,
+        excluir_imagens=(),
         **kwargs,
     ):
         self.name = kwargs.get("name", "Bacilos-RetinaNet")
@@ -637,6 +638,12 @@ class RetinaDataset:
                     candidatos[nome] = direto
                 elif Path(nome).name in self.indice_imagens:
                     candidatos[nome] = self.indice_imagens[Path(nome).name]
+            # Imagens fora do experimento. Na Flautim 1, S4F18.jpg estava com
+            # 0 bytes no servidor e ficou de fora de todos os runs; tira-la
+            # aqui reproduz os mesmos splits treino/validacao/teste.
+            for nome in excluir_imagens:
+                if candidatos.pop(nome, None) is not None:
+                    log(f"rtn/dados > imagem excluida por configuracao: {nome}")
             log(f"rtn/dados > conferindo a leitura de {len(candidatos)} imagens anotadas")
 
             # A leitura de validacao ja deixa a imagem reescalada no cache.

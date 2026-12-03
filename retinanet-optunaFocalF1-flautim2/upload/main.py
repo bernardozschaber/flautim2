@@ -86,6 +86,14 @@ EVAL_IOU = float(os.getenv("RETINA_EVAL_IOU", "0.1"))
 MAX_IMAGES = os.getenv("RETINA_MAX_IMAGES")
 MAX_IMAGES = int(MAX_IMAGES) if MAX_IMAGES else None
 SEED = int(os.getenv("RETINA_SEED", "42"))
+# S4F18.jpg chegou com 0 bytes no servidor da Flautim 1 e ficou de fora de
+# todos os runs; excluida aqui para os splits (e o teste) serem os mesmos.
+# RETINA_EXCLUDE_IMAGES="" usa as 200 imagens.
+EXCLUDE_IMAGES = [
+    nome.strip()
+    for nome in os.getenv("RETINA_EXCLUDE_IMAGES", "S4F18.jpg").split(",")
+    if nome.strip()
+]
 
 # Orcamento da busca. Cada trial e um treino curto; o retreino final usa
 # RETINA_EPOCHS. A busca para no que vier primeiro: N trials ou timeout.
@@ -416,6 +424,7 @@ if __name__ == "__main__":
                 batch_size=4,
                 num_workers=NUM_WORKERS,
                 seed=SEED,
+                excluir_imagens=EXCLUDE_IMAGES,
             )
     except RetinaError as erro:
         log(f"rtn/run > ERRO FATAL no dataset: {erro}", object="dataset")

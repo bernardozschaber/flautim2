@@ -26,6 +26,12 @@ O `main.py` lê sempre de `upload/Dataset/` e, logo no início, confere se
 `Annotation.csv` e `images/` estão lá. Se faltar algo, o job para na hora com
 `ERRO FATAL: faltando no upload: [...]` no log.
 
+`S4F18.jpg` fica de fora por padrão (`RETINA_EXCLUDE_IMAGES`, padrão
+`S4F18.jpg`). Na Flautim 1 essa imagem chegou com 0 bytes no servidor e foi
+ignorada em todos os runs; excluí-la aqui reproduz exatamente os splits de lá
+(139/20/40, as mesmas imagens de validação e teste). Com
+`RETINA_EXCLUDE_IMAGES=""` entram as 200, mas 10 das 40 imagens de teste mudam.
+
 ## O que mudou em relação à Flautim 1
 
 | Flautim 1                                   | Flautim 2.0                                     |
