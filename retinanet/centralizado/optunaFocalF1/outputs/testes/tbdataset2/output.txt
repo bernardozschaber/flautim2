@@ -1,0 +1,296 @@
+[RTN] rtn/run > experimento de hiperparametros: retinanet-optunaFocalF1-flautim2
+[RTN] rtn/run > ambiente | python=3.11.18 torch=2.14.1+cu126 cuda=True cwd=/nfs/tmp/bernardozschaber/tbdataset2/input codigo=/nfs/tmp/bernardozschaber/tbdataset2/input output=/output
+[RTN] rtn/run > gpu: NVIDIA H200 MIG 1g.18gb; VRAM livre=15.9/16.0 GiB
+[RTN] rtn/run > arquivos na pasta do codigo: ['.DS_Store', '.ready', 'Dataset', 'RetinaDataset.py', 'RetinaExperiment.py', 'RetinaModel.py', '__pycache__', 'fl_common.py', 'main.py', 'requirements.txt']
+[RTN] rtn/run > variaveis RETINA_*: {'RETINA_EPOCHS': '2', 'RETINA_OPTUNA_TRIALS': '1', 'RETINA_TRIAL_EPOCHS': '2'}
+[RTN] INICIO: importar o optuna
+[RTN] rtn/optuna > versao 4.9.0
+[RTN] OK: importar o optuna | 0.0s
+[RTN] rtn/run > pasta do dataset: /nfs/tmp/bernardozschaber/tbdataset2/input/Dataset | conteudo=['Annotation.csv', 'images', 'view.py']; imagens .jpg em images/=500
+[RTN] INICIO: construcao do Dataset
+[RTN] rtn/dados > inicializando o dataset de bacilos
+[RTN] rtn/dados > configuracao: tile_size=640, tile_overlap=128, crops_por_imagem=8, batch_size=4, num_workers=0, shuffle=True, semente=42, max_images=todas
+[RTN] INICIO: localizar o dataset no disco
+[RTN] rtn/dados > procurando o dataset a partir de: /nfs/tmp/bernardozschaber/tbdataset2/input/Dataset
+[RTN] rtn/dados >   diretorio existe: /nfs | 2 item(ns): .migracao, tmp
+[RTN] rtn/dados >   diretorio existe: /nfs/tmp | 38 item(ns): abraao-couto, allana-tavares, ana-teste, arthur-faria, beatriz@fl, bernardoloeseramaral, bernardozschaber, beto-teste ...
+[RTN] rtn/dados >   diretorio existe: /nfs/tmp/bernardozschaber | 38 item(ns): .keep, 1111111, 1again, 22222222, 2again, 333333333, 3again, 4444444 ...
+[RTN] rtn/dados >   diretorio existe: /nfs/tmp/bernardozschaber/tbdataset2 | 2 item(ns): input, output
+[RTN] rtn/dados >   diretorio existe: /nfs/tmp/bernardozschaber/tbdataset2/input | 10 item(ns): .DS_Store, .ready, Dataset, RetinaDataset.py, RetinaExperiment.py, RetinaModel.py, __pycache__, fl_common.py ...
+[RTN] rtn/dados >   diretorio existe: /nfs/tmp/bernardozschaber/tbdataset2/input/Dataset | 3 item(ns): Annotation.csv, images, view.py
+[RTN] rtn/dados > caminho do dataset encontrado | annotation=/nfs/tmp/bernardozschaber/tbdataset2/input/Dataset/Annotation.csv images=/nfs/tmp/bernardozschaber/tbdataset2/input/Dataset/images
+[RTN] OK: localizar o dataset no disco | 0.0s
+[RTN] INICIO: indexar as imagens recursivamente
+[RTN] rtn/dados > arquivos indexados: 500; nomes repetidos ignorados=0
+[RTN] OK: indexar as imagens recursivamente | 0.0s
+[RTN] INICIO: ler o Annotation.csv
+[RTN] rtn/dados > lendo anotacoes em /nfs/tmp/bernardozschaber/tbdataset2/input/Dataset/Annotation.csv (113694 bytes)
+[RTN] rtn/dados > csv interpretado: 3145 linhas; colunas=['filename', 'xmin', 'ymin', 'xmax', 'ymax', 'label']
+[RTN] rtn/dados > rotulos presentes: {'bacillus': 2941, 'cluster': 204}; o detector e de uma classe, entao todos contam como objeto positivo
+[RTN] rtn/dados > anotacoes validas: 3145 caixas em 200 imagens; duplicatas removidas=0
+[RTN] rtn/dados > tamanho das caixas (px originais, sqrt(area)): p10=51.4, mediana=72.3, p90=116.5; largura mediana=71.0, altura mediana=78.0
+[RTN] rtn/dados > escala das imagens: 0.5533 (automatica (bacilo mediano -> 40 px)); bacilo mediano passa a ter ~40.0 px
+[RTN] OK: ler o Annotation.csv | 0.0s
+[RTN] INICIO: validar e carregar as imagens anotadas
+[RTN] rtn/dados > imagem excluida por configuracao: S4F18.jpg
+[RTN] rtn/dados > conferindo a leitura de 199 imagens anotadas
+[RTN] rtn/dados > tamanho original das imagens: largura 794-2560, altura 797-2557
+[RTN] rtn/dados > validacao das imagens concluida: legiveis=199, ignoradas=0; cache em RAM=589 MiB (199 imagens)
+[RTN] OK: validar e carregar as imagens anotadas | 5.8s
+[RTN] INICIO: montar os splits treino/validacao/teste
+[RTN] rtn/dados > cruzamento anotacoes x imagens: encontradas=199, ausentes=1
+[RTN] rtn/dados > split sem sobreposicao: treino=139, validacao=20, teste=40, semente=42, limite=todas
+[RTN] rtn/dados > particoes pytorch criadas: treino=139 imagens (1112 recortes/epoca), validacao=20 imagens (108 ladrilhos), teste=40 imagens (208 ladrilhos)
+[RTN] OK: montar os splits treino/validacao/teste | 0.2s
+[RTN] OK: construcao do Dataset | 6.0s
+[RTN] rtn/optuna > busca: 1 trials x 2 epocas (validacao a cada 2), timeout=10.0h, objetivo=F1 na validacao, resultados em /output/optuna
+/tmp/venv/lib/python3.11/site-packages/optuna/_experimental.py:33: ExperimentalWarning: Argument ``multivariate`` is an experimental feature. The interface can change in the future.
+  optuna_warn(
+[RTN] INICIO: busca de hiperparametros (Optuna)
+[RTN] rtn/optuna > trial 0 INICIO: {"trainable_layers": 5, "warmup_steps": 300, "learning_rate": 0.0026159960682001554, "momentum": 0.9185585731063599, "weight_decay": 0.0002902988766898052, "grad_clip": 5.0, "batch_size": 4, "focal_alpha": 0.5, "focal_gamma": 2.0, "fg_iou": 0.4, "nms_thresh": 0.4, "merge_nms": 0.3}
+[RTN] rtn/modelo > iniciando a construcao do retinanet R50-FPN v2
+[RTN] rtn/modelo > backbone pre-treinado COCO: True
+[RTN] INICIO: carregar o detector e o backbone ResNet-50
+Downloading: "https://download.pytorch.org/models/retinanet_resnet50_fpn_v2_coco-5905b1c5.pth" to /root/.cache/torch/hub/checkpoints/retinanet_resnet50_fpn_v2_coco-5905b1c5.pth
+  0%|          | 0.00/146M [00:00<?, ?B/s]  0%|          | 128k/146M [00:00<04:20, 587kB/s]  0%|          | 256k/146M [00:00<02:58, 855kB/s]  0%|          | 384k/146M [00:00<02:34, 989kB/s]  1%|          | 768k/146M [00:00<01:20, 1.89MB/s]  1%|          | 1.62M/146M [00:00<00:38, 3.96MB/s]  2%|▏         | 3.12M/146M [00:00<00:20, 7.26MB/s]  4%|▍         | 5.50M/146M [00:00<00:12, 12.3MB/s]  5%|▌         | 8.00M/146M [00:00<00:08, 16.2MB/s]  7%|▋         | 10.4M/146M [00:01<00:07, 18.6MB/s]  9%|▉         | 12.9M/146M [00:01<00:06, 20.6MB/s] 11%|█         | 15.4M/146M [00:01<00:06, 22.0MB/s] 12%|█▏        | 18.0M/146M [00:01<00:05, 23.3MB/s] 14%|█▍        | 20.4M/146M [00:01<00:05, 23.7MB/s] 16%|█▌        | 22.8M/146M [00:01<00:05, 24.0MB/s] 17%|█▋        | 25.1M/146M [00:01<00:05, 24.2MB/s] 19%|█▉        | 27.6M/146M [00:01<00:05, 24.5MB/s] 21%|██        | 30.4M/146M [00:01<00:04, 25.7MB/s] 23%|██▎       | 33.0M/146M [00:02<00:04, 26.1MB/s] 24%|██▍       | 35.5M/146M [00:02<00:04, 25.6MB/s] 26%|██▌       | 38.0M/146M [00:02<00:04, 25.7MB/s] 28%|██▊       | 40.6M/146M [00:02<00:04, 25.8MB/s] 30%|██▉       | 43.1M/146M [00:02<00:04, 24.8MB/s] 31%|███       | 45.5M/146M [00:02<00:04, 24.4MB/s] 33%|███▎      | 48.0M/146M [00:02<00:04, 24.7MB/s] 34%|███▍      | 50.4M/146M [00:02<00:04, 24.1MB/s] 36%|███▌      | 52.9M/146M [00:02<00:03, 24.6MB/s] 38%|███▊      | 55.2M/146M [00:02<00:03, 24.6MB/s] 40%|███▉      | 57.8M/146M [00:03<00:03, 25.0MB/s] 41%|████▏     | 60.2M/146M [00:03<00:03, 25.2MB/s] 43%|████▎     | 62.8M/146M [00:03<00:03, 25.2MB/s] 45%|████▍     | 65.2M/146M [00:03<00:03, 25.2MB/s] 46%|████▋     | 67.9M/146M [00:03<00:03, 25.7MB/s] 48%|████▊     | 70.4M/146M [00:03<00:03, 24.9MB/s] 50%|████▉     | 72.9M/146M [00:03<00:03, 24.5MB/s] 52%|█████▏    | 75.4M/146M [00:03<00:03, 24.7MB/s] 53%|█████▎    | 77.8M/146M [00:03<00:02, 24.4MB/s] 55%|█████▌    | 80.4M/146M [00:04<00:02, 25.0MB/s] 57%|█████▋    | 82.9M/146M [00:04<00:02, 24.7MB/s] 58%|█████▊    | 85.2M/146M [00:04<00:02, 24.5MB/s] 60%|██████    | 88.0M/146M [00:04<00:02, 25.6MB/s] 62%|██████▏   | 90.6M/146M [00:04<00:02, 25.8MB/s] 64%|██████▍   | 93.6M/146M [00:04<00:02, 27.4MB/s] 66%|██████▌   | 96.2M/146M [00:04<00:01, 26.6MB/s] 68%|██████▊   | 98.9M/146M [00:04<00:01, 26.2MB/s] 70%|██████▉   | 102M/146M [00:04<00:01, 25.6MB/s]  71%|███████   | 104M/146M [00:04<00:01, 25.2MB/s] 73%|███████▎  | 106M/146M [00:05<00:01, 24.9MB/s] 75%|███████▍  | 109M/146M [00:05<00:01, 24.8MB/s] 76%|███████▋  | 112M/146M [00:05<00:01, 25.3MB/s] 78%|███████▊  | 114M/146M [00:05<00:01, 25.6MB/s] 80%|████████  | 117M/146M [00:05<00:01, 26.1MB/s] 82%|████████▏ | 119M/146M [00:05<00:01, 26.1MB/s] 84%|████████▎ | 122M/146M [00:05<00:00, 26.2MB/s] 85%|████████▌ | 124M/146M [00:05<00:00, 25.6MB/s] 87%|████████▋ | 127M/146M [00:05<00:00, 25.5MB/s] 89%|████████▊ | 130M/146M [00:06<00:00, 25.5MB/s] 90%|█████████ | 132M/146M [00:06<00:00, 25.5MB/s] 92%|█████████▏| 134M/146M [00:06<00:00, 25.2MB/s] 94%|█████████▍| 137M/146M [00:06<00:00, 25.3MB/s] 96%|█████████▌| 140M/146M [00:06<00:00, 24.7MB/s] 97%|█████████▋| 142M/146M [00:06<00:00, 25.0MB/s] 99%|█████████▉| 144M/146M [00:06<00:00, 25.2MB/s]100%|██████████| 146M/146M [00:06<00:00, 22.8MB/s]
+[RTN] OK: carregar o detector e o backbone ResNet-50 | 11.1s
+[RTN] INICIO: ajustar ancoras e cabeca de classificacao
+[RTN] OK: ajustar ancoras e cabeca de classificacao | 0.0s
+[RTN] rtn/modelo > ancoras: ((16, 20, 25), (32, 40, 51), (64, 81, 102), (128, 161, 203), (256, 323, 406)); classes=2 (inclui o fundo); camadas treinaveis do backbone=5
+[RTN] rtn/modelo > entrada fixa em 640x640; score_thresh=0.05, nms_thresh=0.4, detections_per_img=300
+[RTN] rtn/modelo > parametros: total=36,352,630, treinaveis=36,352,630
+[RTN] rtn/modelo > construcao concluida
+[RTN] rtn/exp > experimento centralizado criado
+[RTN] rtn/exp > dispositivo selecionado: cuda
+[RTN] rtn/exp > gpu: NVIDIA H200 MIG 1g.18gb; CUDA=12.6
+[RTN] rtn/exp > treinamento: epochs=2, lr=0.0026159960682001554, momentum=0.9185585731063599, weight_decay=0.0002902988766898052, warmup=300 passos + cosseno, grad_clip=5.0
+[RTN] rtn/exp > avaliacao (protocolo da tese): IoU=0.1, limiar de score=0.5, NMS entre ladrilhos=0.3
+[RTN] rtn/exp > checkpoint: /tmp/rtn_optuna_peye3ysr/trial_0.pt
+[RTN] rtn/dados > montando o dataloader de treino: itens=1112, batch_size=4, shuffle=True, num_workers=0
+[RTN] rtn/treino > inicio da epoca 1/2; lotes=278
+[RTN] rtn/treino > scheduler: 556 passos, aquecimento=55, cosseno ate 2.62e-05
+[RTN] rtn/treino > primeiro lote: tensor=(4, 3, 640, 640), caixas=[23, 26, 10, 23]
+[RTN] rtn/modelo > primeiro forward: entrada=(3, 640, 640), modo=treino
+/nfs/tmp/bernardozschaber/tbdataset2/input/RetinaExperiment.py:233: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  detalhes = ", ".join(f"{k}={float(v):.4f}" for k, v in perdas.items())
+[RTN] rtn/treino > epoca 1/2, lote 25/278: loss=1.9397 (classification=1.3275, bbox_regression=0.6122), lr=1.19e-03
+[RTN] rtn/treino > epoca 1/2, lote 50/278: loss=1.5384 (classification=0.9429, bbox_regression=0.5956), lr=2.38e-03
+[RTN] rtn/treino > epoca 1/2, lote 75/278: loss=1.2931 (classification=0.7310, bbox_regression=0.5621), lr=2.61e-03
+[RTN] rtn/treino > epoca 1/2, lote 100/278: loss=1.0871 (classification=0.5293, bbox_regression=0.5578), lr=2.56e-03
+[RTN] rtn/treino > epoca 1/2, lote 125/278: loss=1.0483 (classification=0.5060, bbox_regression=0.5423), lr=2.49e-03
+[RTN] rtn/treino > epoca 1/2, lote 150/278: loss=9.4113 (classification=9.0159, bbox_regression=0.3954), lr=2.39e-03
+[RTN] rtn/treino > epoca 1/2, lote 175/278: loss=1.0091 (classification=0.5122, bbox_regression=0.4969), lr=2.27e-03
+[RTN] rtn/treino > epoca 1/2, lote 200/278: loss=0.8751 (classification=0.3718, bbox_regression=0.5033), lr=2.12e-03
+[RTN] rtn/treino > epoca 1/2, lote 225/278: loss=0.8983 (classification=0.4286, bbox_regression=0.4697), lr=1.95e-03
+[RTN] rtn/treino > epoca 1/2, lote 250/278: loss=0.9447 (classification=0.4500, bbox_regression=0.4947), lr=1.76e-03
+[RTN] rtn/treino > epoca 1/2, lote 275/278: loss=0.8511 (classification=0.3823, bbox_regression=0.4689), lr=1.57e-03
+[RTN] rtn/treino > fim da epoca 1/2: loss_medio=1.3009, LOSS_CLASSIFICATION=0.7703, LOSS_BBOX_REGRESSION=0.5306, BOXES=13928.0000, lotes=278/278 (nao finitos=0), lr=1.54e-03
+[RTN] rtn/treino > memoria CUDA: alocada=450 MiB, pico=2649 MiB
+[RTN] rtn/dados > montando o dataloader de treino: itens=1112, batch_size=4, shuffle=True, num_workers=0
+[RTN] rtn/treino > inicio da epoca 2/2; lotes=278
+[RTN] rtn/treino > epoca 2/2, lote 25/278: loss=0.7918 (classification=0.3322, bbox_regression=0.4596), lr=1.34e-03
+[RTN] rtn/treino > epoca 2/2, lote 50/278: loss=0.8841 (classification=0.4257, bbox_regression=0.4584), lr=1.14e-03
+[RTN] rtn/treino > epoca 2/2, lote 75/278: loss=0.7886 (classification=0.3414, bbox_regression=0.4472), lr=9.41e-04
+[RTN] rtn/treino > epoca 2/2, lote 100/278: loss=0.8359 (classification=0.3902, bbox_regression=0.4457), lr=7.52e-04
+[RTN] rtn/treino > epoca 2/2, lote 125/278: loss=0.6888 (classification=0.2624, bbox_regression=0.4264), lr=5.78e-04
+[RTN] rtn/treino > epoca 2/2, lote 150/278: loss=0.8608 (classification=0.3938, bbox_regression=0.4671), lr=4.21e-04
+[RTN] rtn/treino > epoca 2/2, lote 175/278: loss=0.8709 (classification=0.4027, bbox_regression=0.4682), lr=2.87e-04
+[RTN] rtn/treino > epoca 2/2, lote 200/278: loss=0.8423 (classification=0.3642, bbox_regression=0.4781), lr=1.78e-04
+[RTN] rtn/treino > epoca 2/2, lote 225/278: loss=0.7209 (classification=0.2905, bbox_regression=0.4304), lr=9.70e-05
+[RTN] rtn/treino > epoca 2/2, lote 250/278: loss=0.7455 (classification=0.3213, bbox_regression=0.4242), lr=4.61e-05
+[RTN] rtn/treino > epoca 2/2, lote 275/278: loss=0.8231 (classification=0.3564, bbox_regression=0.4667), lr=2.64e-05
+[RTN] rtn/treino > fim da epoca 2/2: loss_medio=0.8339, LOSS_CLASSIFICATION=0.3941, LOSS_BBOX_REGRESSION=0.4398, BOXES=13724.0000, lotes=278/278 (nao finitos=0), lr=2.62e-05
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2652 MiB
+[RTN] rtn/aval > validacao 1/20: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=12, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao 2/20: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao 3/20: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=6, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao 4/20: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao 5/20: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=17, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao 6/20: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=32, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao 7/20: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao 8/20: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao 9/20: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao 10/20: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=41, acertos(IoU 0.1)=28
+[RTN] rtn/aval > validacao 11/20: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=24, acertos(IoU 0.1)=18
+[RTN] rtn/aval > validacao 12/20: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao 13/20: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=9, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao 14/20: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=6, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao 15/20: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=12, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao 16/20: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=20, acertos(IoU 0.1)=20
+[RTN] rtn/aval > validacao 17/20: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao 18/20: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao 19/20: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=35, acertos(IoU 0.1)=29
+[RTN] rtn/aval > validacao 20/20: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=33, acertos(IoU 0.1)=26
+[RTN] rtn/optuna > trial 0 epoca 2/2: loss_treino=0.8339, F1=0.8265 (melhor 0.8265), F1@0.5=0.8265, AP_TESE=0.7969, AP_VOC=0.8855, limiar_val=0.50, 370s
+[RTN] rtn/optuna > trial 0 FIM: estado=COMPLETE, F1=0.8265, 12.3 min, pico VRAM=2652 MiB; melhor ate agora: trial 0 = 0.8265
+[RTN] OK: busca de hiperparametros (Optuna) | 737.9s
+[RTN] rtn/optuna > busca encerrada: 1 trials, estados={'COMPLETE': 1}
+[RTN] rtn/optuna > top 1: trial 0 F1=0.8265 {"learning_rate": 0.0026159960682001554, "momentum": 0.9185585731063599, "weight_decay": 0.0002902988766898052, "grad_clip": 5.0, "batch_size": 4, "focal_alpha": 0.5, "focal_gamma": 2.0, "fg_iou": 0.4, "nms_thresh": 0.4, "merge_nms": 0.3}
+[RTN] rtn/optuna > importancia nao calculada: ValueError: Cannot evaluate parameter importances with only a single trial.
+[RTN] rtn/optuna > melhor configuracao (trial 0): {"trainable_layers": 5, "warmup_steps": 300, "learning_rate": 0.0026159960682001554, "momentum": 0.9185585731063599, "weight_decay": 0.0002902988766898052, "grad_clip": 5.0, "batch_size": 4, "focal_alpha": 0.5, "focal_gamma": 2.0, "fg_iou": 0.4, "nms_thresh": 0.4, "merge_nms": 0.3}
+[RTN] INICIO: construcao do modelo final (2 epocas)
+[RTN] rtn/modelo > iniciando a construcao do retinanet R50-FPN v2
+[RTN] rtn/modelo > backbone pre-treinado COCO: True
+[RTN] INICIO: carregar o detector e o backbone ResNet-50
+[RTN] OK: carregar o detector e o backbone ResNet-50 | 4.4s
+[RTN] INICIO: ajustar ancoras e cabeca de classificacao
+[RTN] OK: ajustar ancoras e cabeca de classificacao | 0.2s
+[RTN] rtn/modelo > ancoras: ((16, 20, 25), (32, 40, 51), (64, 81, 102), (128, 161, 203), (256, 323, 406)); classes=2 (inclui o fundo); camadas treinaveis do backbone=5
+[RTN] rtn/modelo > entrada fixa em 640x640; score_thresh=0.05, nms_thresh=0.4, detections_per_img=300
+[RTN] rtn/modelo > parametros: total=36,352,630, treinaveis=36,352,630
+[RTN] rtn/modelo > construcao concluida
+[RTN] rtn/exp > experimento centralizado criado
+[RTN] rtn/exp > dispositivo selecionado: cuda
+[RTN] rtn/exp > gpu: NVIDIA H200 MIG 1g.18gb; CUDA=12.6
+[RTN] rtn/exp > treinamento: epochs=2, lr=0.0026159960682001554, momentum=0.9185585731063599, weight_decay=0.0002902988766898052, warmup=300 passos + cosseno, grad_clip=5.0
+[RTN] rtn/exp > avaliacao (protocolo da tese): IoU=0.1, limiar de score=0.5, NMS entre ladrilhos=0.3
+[RTN] rtn/exp > checkpoint: /output/retinanet_bacilos.pt
+[RTN] OK: construcao do modelo final (2 epocas) | 4.7s
+[RTN] INICIO: treino final (Experiment.run)
+[RTN] Starting Centralized Training
+[RTN] Model training started
+[RTN] rtn/dados > montando o dataloader de treino: itens=1112, batch_size=4, shuffle=True, num_workers=0
+[RTN] rtn/treino > inicio da epoca 1/2; lotes=278
+[RTN] rtn/treino > scheduler: 556 passos, aquecimento=55, cosseno ate 2.62e-05
+[RTN] rtn/treino > primeiro lote: tensor=(4, 3, 640, 640), caixas=[23, 26, 10, 23]
+[RTN] rtn/modelo > primeiro forward: entrada=(3, 640, 640), modo=treino
+[RTN] rtn/treino > epoca 1/2, lote 25/278: loss=1.9397 (classification=1.3275, bbox_regression=0.6122), lr=1.19e-03
+[RTN] rtn/treino > epoca 1/2, lote 50/278: loss=1.5384 (classification=0.9429, bbox_regression=0.5956), lr=2.38e-03
+[RTN] rtn/treino > epoca 1/2, lote 75/278: loss=1.2931 (classification=0.7310, bbox_regression=0.5621), lr=2.61e-03
+[RTN] rtn/treino > epoca 1/2, lote 100/278: loss=1.0871 (classification=0.5293, bbox_regression=0.5578), lr=2.56e-03
+[RTN] rtn/treino > epoca 1/2, lote 125/278: loss=1.0483 (classification=0.5060, bbox_regression=0.5423), lr=2.49e-03
+[RTN] rtn/treino > epoca 1/2, lote 150/278: loss=9.4113 (classification=9.0159, bbox_regression=0.3954), lr=2.39e-03
+[RTN] rtn/treino > epoca 1/2, lote 175/278: loss=1.0091 (classification=0.5122, bbox_regression=0.4969), lr=2.27e-03
+[RTN] rtn/treino > epoca 1/2, lote 200/278: loss=0.8751 (classification=0.3718, bbox_regression=0.5033), lr=2.12e-03
+[RTN] rtn/treino > epoca 1/2, lote 225/278: loss=0.8983 (classification=0.4286, bbox_regression=0.4697), lr=1.95e-03
+[RTN] rtn/treino > epoca 1/2, lote 250/278: loss=0.9447 (classification=0.4500, bbox_regression=0.4947), lr=1.76e-03
+[RTN] rtn/treino > epoca 1/2, lote 275/278: loss=0.8511 (classification=0.3823, bbox_regression=0.4689), lr=1.57e-03
+[RTN] rtn/treino > fim da epoca 1/2: loss_medio=1.3009, LOSS_CLASSIFICATION=0.7703, LOSS_BBOX_REGRESSION=0.5306, BOXES=13928.0000, lotes=278/278 (nao finitos=0), lr=1.54e-03
+[RTN] rtn/treino > memoria CUDA: alocada=450 MiB, pico=2649 MiB
+[RTN] [TRAIN] Epoch [1] Training Loss: 1.3009, Time: 313.14 seconds
+[RTN] rtn/dados > montando o dataloader de validacao: itens=108, batch_size=4, shuffle=False, num_workers=0
+[RTN] rtn/valid > inicio da validacao da epoca 1
+[RTN] rtn/aval > validacao 1/20: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=28, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao 2/20: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=21, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao 3/20: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=17, acertos(IoU 0.1)=11
+[RTN] rtn/aval > validacao 4/20: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=21, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao 5/20: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=42, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao 6/20: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=42, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao 7/20: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=19, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao 8/20: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=22, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao 9/20: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=22, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao 10/20: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=40, acertos(IoU 0.1)=22
+[RTN] rtn/aval > validacao 11/20: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=54, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao 12/20: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=7, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao 13/20: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=27, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao 14/20: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=9, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao 15/20: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=41, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao 16/20: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=34, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao 17/20: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=17, acertos(IoU 0.1)=3
+[RTN] rtn/aval > validacao 18/20: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=22, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao 19/20: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=61, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao 20/20: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=48, acertos(IoU 0.1)=27
+[RTN] rtn/valid > resultado da epoca 1: loss=2.8067, PRECISION=0.4512, RECALL=0.8758, F1=0.5956, AP_TESE=0.6867, AP_VOC=0.7544, AP50=0.4076, F1_IOU50=0.4333, THRESHOLD=0.5000, PREDICTIONS=594.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.7000, F1_BEST_THRESHOLD=0.7145
+[RTN] INICIO: salvar o checkpoint em /output/retinanet_bacilos.pt
+[RTN] OK: salvar o checkpoint em /output/retinanet_bacilos.pt | 0.4s
+[RTN] rtn/ckpt > nova melhor AP (IoU 0.1) na validacao: -1.0000 -> 0.7544; limiar de score escolhido=0.70
+[RTN] [TEST] Epoch [1] Test Loss: 2.8067, Time: 37.58 seconds
+[RTN] rtn/dados > montando o dataloader de treino: itens=1112, batch_size=4, shuffle=True, num_workers=0
+[RTN] rtn/treino > inicio da epoca 2/2; lotes=278
+[RTN] rtn/treino > epoca 2/2, lote 25/278: loss=0.8483 (classification=0.3687, bbox_regression=0.4796), lr=1.34e-03
+[RTN] rtn/treino > epoca 2/2, lote 50/278: loss=0.8490 (classification=0.5034, bbox_regression=0.3455), lr=1.14e-03
+[RTN] rtn/treino > epoca 2/2, lote 75/278: loss=0.8638 (classification=0.3984, bbox_regression=0.4654), lr=9.41e-04
+[RTN] rtn/treino > epoca 2/2, lote 100/278: loss=0.9139 (classification=0.4635, bbox_regression=0.4504), lr=7.52e-04
+[RTN] rtn/treino > epoca 2/2, lote 125/278: loss=0.8748 (classification=0.4960, bbox_regression=0.3787), lr=5.78e-04
+[RTN] rtn/treino > epoca 2/2, lote 150/278: loss=0.8823 (classification=0.4282, bbox_regression=0.4541), lr=4.21e-04
+[RTN] rtn/treino > epoca 2/2, lote 175/278: loss=0.7524 (classification=0.3080, bbox_regression=0.4444), lr=2.87e-04
+[RTN] rtn/treino > epoca 2/2, lote 200/278: loss=0.7755 (classification=0.3666, bbox_regression=0.4090), lr=1.78e-04
+[RTN] rtn/treino > epoca 2/2, lote 225/278: loss=0.7214 (classification=0.2813, bbox_regression=0.4401), lr=9.70e-05
+[RTN] rtn/treino > epoca 2/2, lote 250/278: loss=0.7377 (classification=0.3043, bbox_regression=0.4334), lr=4.61e-05
+[RTN] rtn/treino > epoca 2/2, lote 275/278: loss=0.7853 (classification=0.3530, bbox_regression=0.4323), lr=2.64e-05
+[RTN] rtn/treino > fim da epoca 2/2: loss_medio=0.8713, LOSS_CLASSIFICATION=0.4320, LOSS_BBOX_REGRESSION=0.4393, BOXES=13819.0000, lotes=278/278 (nao finitos=0), lr=2.62e-05
+[RTN] rtn/treino > memoria CUDA: alocada=448 MiB, pico=2649 MiB
+[RTN] [TRAIN] Epoch [2] Training Loss: 0.8713, Time: 314.60 seconds
+[RTN] rtn/dados > montando o dataloader de validacao: itens=108, batch_size=4, shuffle=False, num_workers=0
+[RTN] rtn/valid > inicio da validacao da epoca 2
+[RTN] rtn/aval > validacao 1/20: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao 2/20: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao 3/20: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=8, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao 4/20: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=8, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao 5/20: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=19, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao 6/20: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=15, acertos(IoU 0.1)=10
+[RTN] rtn/aval > validacao 7/20: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao 8/20: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=8, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao 9/20: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao 10/20: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=25, acertos(IoU 0.1)=18
+[RTN] rtn/aval > validacao 11/20: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=27, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao 12/20: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=2, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao 13/20: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao 14/20: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao 15/20: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=18, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao 16/20: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao 17/20: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=7, acertos(IoU 0.1)=3
+[RTN] rtn/aval > validacao 18/20: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao 19/20: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=38, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao 20/20: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=28, acertos(IoU 0.1)=22
+[RTN] rtn/valid > resultado da epoca 2: loss=1.1471, PRECISION=0.7756, RECALL=0.7908, F1=0.7832, AP_TESE=0.7230, AP_VOC=0.8404, AP50=0.4782, F1_IOU50=0.5955, THRESHOLD=0.5000, PREDICTIONS=312.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.7868
+[RTN] INICIO: salvar o checkpoint em /output/retinanet_bacilos.pt
+[RTN] OK: salvar o checkpoint em /output/retinanet_bacilos.pt | 0.4s
+[RTN] rtn/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.7544 -> 0.8404; limiar de score escolhido=0.55
+[RTN] [TEST] Epoch [2] Test Loss: 1.1471, Time: 36.83 seconds
+[RTN] Model training finished
+[RTN] Model weights successfully copied - /output/model_final.pt
+[RTN] Finishing Centralized Training
+[RTN] OK: treino final (Experiment.run) | 702.5s
+[RTN] rtn/teste > iniciando a avaliacao final do conjunto de teste
+[RTN] INICIO: carregar o melhor modelo (/output/retinanet_bacilos.pt)
+[RTN] rtn/ckpt > checkpoint da epoca 2 com limiar de score 0.55
+[RTN] OK: carregar o melhor modelo (/output/retinanet_bacilos.pt) | 0.1s
+[RTN] rtn/aval > teste 1/40: arquivo=S3F8.jpg, anotadas=36, predicoes>=0.5=35, acertos(IoU 0.1)=24
+[RTN] rtn/aval > teste 2/40: arquivo=S7F13.jpg, anotadas=17, predicoes>=0.5=24, acertos(IoU 0.1)=16
+[RTN] rtn/aval > teste 3/40: arquivo=S1F24.jpg, anotadas=5, predicoes>=0.5=5, acertos(IoU 0.1)=5
+[RTN] rtn/aval > teste 4/40: arquivo=S7F20.jpg, anotadas=26, predicoes>=0.5=35, acertos(IoU 0.1)=26
+[RTN] rtn/aval > teste 5/40: arquivo=S1F16.jpg, anotadas=10, predicoes>=0.5=14, acertos(IoU 0.1)=10
+[RTN] rtn/aval > teste 6/40: arquivo=S3F11.jpg, anotadas=44, predicoes>=0.5=18, acertos(IoU 0.1)=11
+[RTN] rtn/aval > teste 7/40: arquivo=S5F11.jpg, anotadas=22, predicoes>=0.5=25, acertos(IoU 0.1)=17
+[RTN] rtn/aval > teste 8/40: arquivo=S6F14.jpg, anotadas=1, predicoes>=0.5=2, acertos(IoU 0.1)=1
+[RTN] rtn/aval > teste 9/40: arquivo=S2F7.jpg, anotadas=30, predicoes>=0.5=31, acertos(IoU 0.1)=28
+[RTN] rtn/aval > teste 10/40: arquivo=S1F17.jpg, anotadas=18, predicoes>=0.5=19, acertos(IoU 0.1)=16
+[RTN] rtn/aval > teste 11/40: arquivo=S2F20.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > teste 12/40: arquivo=S8F10.jpg, anotadas=8, predicoes>=0.5=9, acertos(IoU 0.1)=8
+[RTN] rtn/aval > teste 13/40: arquivo=S2F10.jpg, anotadas=23, predicoes>=0.5=28, acertos(IoU 0.1)=21
+[RTN] rtn/aval > teste 14/40: arquivo=S2F6.jpg, anotadas=16, predicoes>=0.5=12, acertos(IoU 0.1)=12
+[RTN] rtn/aval > teste 15/40: arquivo=S3F9.jpg, anotadas=44, predicoes>=0.5=44, acertos(IoU 0.1)=38
+[RTN] rtn/aval > teste 16/40: arquivo=S2F11.jpg, anotadas=10, predicoes>=0.5=12, acertos(IoU 0.1)=10
+[RTN] rtn/aval > teste 17/40: arquivo=S4F3.jpg, anotadas=11, predicoes>=0.5=11, acertos(IoU 0.1)=10
+[RTN] rtn/aval > teste 18/40: arquivo=S2F25.jpg, anotadas=17, predicoes>=0.5=17, acertos(IoU 0.1)=16
+[RTN] rtn/aval > teste 19/40: arquivo=S1F7.jpg, anotadas=13, predicoes>=0.5=11, acertos(IoU 0.1)=10
+[RTN] rtn/aval > teste 20/40: arquivo=S5F4.jpg, anotadas=5, predicoes>=0.5=7, acertos(IoU 0.1)=5
+[RTN] rtn/aval > teste 21/40: arquivo=S8F2.jpg, anotadas=7, predicoes>=0.5=12, acertos(IoU 0.1)=7
+[RTN] rtn/aval > teste 22/40: arquivo=S6F16.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > teste 23/40: arquivo=S8F9.jpg, anotadas=3, predicoes>=0.5=4, acertos(IoU 0.1)=3
+[RTN] rtn/aval > teste 24/40: arquivo=S2F17.jpg, anotadas=11, predicoes>=0.5=13, acertos(IoU 0.1)=11
+[RTN] rtn/aval > teste 25/40: arquivo=S5F12.jpg, anotadas=7, predicoes>=0.5=8, acertos(IoU 0.1)=6
+[RTN] rtn/aval > teste 26/40: arquivo=S1F23.jpg, anotadas=13, predicoes>=0.5=13, acertos(IoU 0.1)=13
+[RTN] rtn/aval > teste 27/40: arquivo=S1F20.jpg, anotadas=9, predicoes>=0.5=8, acertos(IoU 0.1)=8
+[RTN] rtn/aval > teste 28/40: arquivo=S7F15.jpg, anotadas=10, predicoes>=0.5=13, acertos(IoU 0.1)=10
+[RTN] rtn/aval > teste 29/40: arquivo=S3F15.jpg, anotadas=34, predicoes>=0.5=25, acertos(IoU 0.1)=22
+[RTN] rtn/aval > teste 30/40: arquivo=S2F23.jpg, anotadas=22, predicoes>=0.5=25, acertos(IoU 0.1)=22
+[RTN] rtn/aval > teste 31/40: arquivo=S5F15.jpg, anotadas=8, predicoes>=0.5=11, acertos(IoU 0.1)=7
+[RTN] rtn/aval > teste 32/40: arquivo=S6F17.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > teste 33/40: arquivo=S8F8.jpg, anotadas=2, predicoes>=0.5=2, acertos(IoU 0.1)=2
+[RTN] rtn/aval > teste 34/40: arquivo=S1F15.jpg, anotadas=15, predicoes>=0.5=15, acertos(IoU 0.1)=15
+[RTN] rtn/aval > teste 35/40: arquivo=S6F18.jpg, anotadas=2, predicoes>=0.5=5, acertos(IoU 0.1)=2
+[RTN] rtn/aval > teste 36/40: arquivo=S8F21.jpg, anotadas=26, predicoes>=0.5=29, acertos(IoU 0.1)=23
+[RTN] rtn/aval > teste 37/40: arquivo=S2F12.jpg, anotadas=25, predicoes>=0.5=22, acertos(IoU 0.1)=20
+[RTN] rtn/aval > teste 38/40: arquivo=S4F24.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] rtn/aval > teste 39/40: arquivo=S8F20.jpg, anotadas=28, predicoes>=0.5=33, acertos(IoU 0.1)=26
+[RTN] rtn/aval > teste 40/40: arquivo=S6F13.jpg, anotadas=6, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/teste > limiar 0.50 (tese): PRECISION=0.8111, RECALL=0.8322, F1=0.8215, AP_TESE=0.7737, AP_VOC=0.8798, AP50=0.4826, F1_IOU50=0.5884, THRESHOLD=0.5000, PREDICTIONS=630.0000, GROUND_TRUTH=614.0000
+[RTN] rtn/teste > limiar 0.55 (escolhido na validacao): PRECISION=0.8736, RECALL=0.7655, F1=0.8160, AP_TESE=0.7196, AP_VOC=0.8798, AP50=0.4826, F1_IOU50=0.5903, THRESHOLD=0.5500, PREDICTIONS=538.0000, GROUND_TRUTH=614.0000
+[RTN] rtn/teste > alvo da tese (Exp. 8.1, Faster R-CNN + particao): PRECISION=0.8769, RECALL=0.9341, F1=0.9046, AP=0.8664
+[RTN] rtn/teste > metricas finais: {'PRECISION': 0.8111111111111111, 'RECALL': 0.8322475570032574, 'F1': 0.8215434083601286, 'AP_TESE': 0.7737187140198674, 'AP_VOC': 0.8797575053321833, 'AP50': 0.4826428484514967, 'F1_IOU50': 0.5884244372990355, 'THRESHOLD': 0.5, 'PREDICTIONS': 630.0, 'GROUND_TRUTH': 614.0, 'PRECISION_VAL_THRESHOLD': 0.8736059479553904, 'RECALL_VAL_THRESHOLD': 0.7654723127035831, 'F1_VAL_THRESHOLD': 0.8159722222222222, 'AP_TESE_VAL_THRESHOLD': 0.7195565714212426, 'VAL_THRESHOLD': 0.55}
+[RTN] rtn/run > metricas no conjunto de teste: {'PRECISION': 0.8111111111111111, 'RECALL': 0.8322475570032574, 'F1': 0.8215434083601286, 'AP_TESE': 0.7737187140198674, 'AP_VOC': 0.8797575053321833, 'AP50': 0.4826428484514967, 'F1_IOU50': 0.5884244372990355, 'THRESHOLD': 0.5, 'PREDICTIONS': 630.0, 'GROUND_TRUTH': 614.0, 'PRECISION_VAL_THRESHOLD': 0.8736059479553904, 'RECALL_VAL_THRESHOLD': 0.7654723127035831, 'F1_VAL_THRESHOLD': 0.8159722222222222, 'AP_TESE_VAL_THRESHOLD': 0.7195565714212426, 'VAL_THRESHOLD': 0.55}
+[RTN] rtn/teste > referencia RetinaNet da tese (Thales, dataset-2/3): P=0.9078/0.9285, R=0.5002/0.5314, F1=0.6447/0.6748, AP=0.4707/0.5040
+[RTN] rtn/run > execucao finalizada

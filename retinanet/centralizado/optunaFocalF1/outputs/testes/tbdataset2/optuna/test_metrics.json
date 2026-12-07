@@ -1,0 +1,34 @@
+{
+  "params": {
+    "trainable_layers": 5,
+    "warmup_steps": 300,
+    "learning_rate": 0.0026159960682001554,
+    "momentum": 0.9185585731063599,
+    "weight_decay": 0.0002902988766898052,
+    "grad_clip": 5.0,
+    "batch_size": 4,
+    "focal_alpha": 0.5,
+    "focal_gamma": 2.0,
+    "fg_iou": 0.4,
+    "nms_thresh": 0.4,
+    "merge_nms": 0.3
+  },
+  "epochs": 2,
+  "metricas": {
+    "PRECISION": 0.8111111111111111,
+    "RECALL": 0.8322475570032574,
+    "F1": 0.8215434083601286,
+    "AP_TESE": 0.7737187140198674,
+    "AP_VOC": 0.8797575053321833,
+    "AP50": 0.4826428484514967,
+    "F1_IOU50": 0.5884244372990355,
+    "THRESHOLD": 0.5,
+    "PREDICTIONS": 630.0,
+    "GROUND_TRUTH": 614.0,
+    "PRECISION_VAL_THRESHOLD": 0.8736059479553904,
+    "RECALL_VAL_THRESHOLD": 0.7654723127035831,
+    "F1_VAL_THRESHOLD": 0.8159722222222222,
+    "AP_TESE_VAL_THRESHOLD": 0.7195565714212426,
+    "VAL_THRESHOLD": 0.55
+  }
+}
