@@ -1,0 +1,12 @@
+# O no da Flautim 2.0 tem driver NVIDIA com CUDA 12.8; o torch padrao do PyPI
+# vem com CUDA 13 e cai para a CPU. Fixar as rodas cu126 da PyTorch.
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.14.1+cu126
+torchvision==0.29.1+cu126
+numpy
+pandas
+opencv-python-headless
+# tracker de custo (tracker.py): RAM, energia da GPU e energia total do run
+psutil
+nvidia-ml-py
+codecarbon
