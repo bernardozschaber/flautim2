@@ -1,4 +1,30 @@
-# retinanet-optunaFocalF1-flautim2
+# retinanet / centralizado / optunaFocalF1
+
+```
+upload/    o que sobe na plataforma (codigo + Dataset/, que nao vai para o git)
+logs/      log do job da plataforma (tbdataset3-final.md e o run valido)
+outputs/   saidas do job tbdataset3 (output.txt, results.csv, optuna/, .pt)
+           e o .tar original baixado da plataforma
+logs/testes, outputs/testes   runs de teste: CPU (driver CUDA 12.8 x torch
+           cu132) e 2 epocas na GPU MIG, antes do run completo
+```
+
+## Resultado (job tbdataset3, 05-06/12/2026, H200, `RETINA_OPTUNA_TIMEOUT_HOURS=24`)
+
+Busca de 20,3 h (20 trials: 7 completos, 13 podados) + retreino de 30 epocas
+em 3,1 h. Vencedor: trial 9 (lr 1,94e-3, momentum 0,948, wd 3,46e-4,
+grad_clip 5, lote 4, alpha 0,6, gamma 1,5, fg_iou 0,4, nms 0,3, merge_nms 0,25).
+
+| Teste, limiar 0,5 | P | R | F1 | AP_TESE | AP_VOC |
+|---|---|---|---|---|---|
+| Flautim 2.0 | 0,8546 | 0,8713 | 0,8629 | 0,8427 | 0,9369 |
+| Flautim 1   | 0,8281 | 0,9104 | 0,8673 | 0,8593 | 0,9297 |
+
+O Optuna propos as mesmas configuracoes na mesma ordem da Flautim 1; o
+vencedor mudou (la foi o trial 1) porque a poda divergiu com a GPU diferente.
+Port considerado validado.
+
+## Origem
 
 Port do experimento `retinanet-experimentos/retinanet-optunaFocalF1` (Flautim 1)
 para a Flautim 2.0, no padrão do modelo do Pedro (`Pedro/`). Algoritmo,
