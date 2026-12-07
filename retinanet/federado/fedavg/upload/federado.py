@@ -300,3 +300,484 @@ def agregar(estrategia, estado_global, resultados, chaves_enviadas, chaves_param
     return novo
 
 
+# ##################################################################
+# Experimento federado
+# ##################################################################
+class Federado:
+    def __init__(self, dataset, estrategia):
+        self.dataset = dataset
+        self.estrategia = estrategia
+        self.checkpoint = OUTPUT_DIR / "retinanet_bacilos.pt"
+        self.model, self.exp = construir(dataset, PARAMS, self.checkpoint)
+        self.device = self.exp.device
+        self.model.to(self.device)
+
+        self.estado_global = copiar_estado(self.model)
+        self.chaves_parametro = {n for n, _ in self.model.named_parameters()}
+        self.chaves_bn = chaves_batchnorm(self.model)
+        if estrategia == "fedbn":
+            self.chaves_enviadas = [k for k in self.estado_global if k not in self.chaves_bn]
+        else:
+            self.chaves_enviadas = list(self.estado_global)
+        self.bytes_modelo = trk.bytes_do_estado(self.estado_global)
+        self.bytes_enviados = trk.bytes_do_estado(self.estado_global, self.chaves_enviadas)
+        self.n_parametros = sum(p.numel() for p in self.model.parameters())
+        log(
+            f"fl/srv > estrategia={estrategia}; modelo: {self.n_parametros:,} parametros, "
+            f"state_dict={self.bytes_modelo / 1e6:.1f} MB; trafega por envio="
+            f"{self.bytes_enviados / 1e6:.1f} MB ({len(self.chaves_enviadas)}/{len(self.estado_global)} "
+            f"tensores; BatchNorm: {len(self.chaves_bn)} tensores"
+            + (", locais" if estrategia == "fedbn" else ", agregados") + ")"
+        )
+
+        comuns = {
+            "anotacoes": dataset.anotacoes,
+            "caminhos_imagem": dataset.caminhos_imagem,
+            "cache": dataset.cache,
+            "tile_size": dataset.tile_size,
+            "tile_overlap": dataset.tile_overlap,
+            "crops_per_image": dataset.crops_per_image,
+            "seed": SEED,
+        }
+        divisao, descricao = repartir_clientes(dataset.particoes, N_CLIENTES, PARTICAO, SEED)
+        self.clientes = []
+        for i in range(N_CLIENTES):
+            nomes = {split: divisao[split][i] for split in divisao}
+            log(
+                f"fl/dados > cliente {i}: laminas={descricao[i]}, treino={len(nomes['train'])}, "
+                f"validacao={len(nomes['validation'])}, teste={len(nomes['test'])} imagens"
+            )
+            if not nomes["train"]:
+                log(f"fl/dados > AVISO cliente {i} sem imagens de treino; fica de fora")
+                continue
+            self.clientes.append(Cliente(i, nomes, dataset, comuns))
+        if not self.clientes:
+            raise RetinaError("nenhum cliente com imagens de treino")
+        if estrategia == "fedbn":
+            for cliente in self.clientes:
+                cliente.estado_bn = OrderedDict(
+                    (k, self.estado_global[k].clone()) for k in self.chaves_bn
+                )
+        self.particao_validacao = dataset.validation()
+        self.particao_teste = dataset.test()
+        self.melhor_ap = -1.0
+        self.melhor_rodada = 0
+        self.melhor_limiar = SCORE_THRESHOLD
+        self.comunicacao_acumulada = 0
+        self.ultimos_resultados = None
+
+        self.rastreador = trk.Rastreador(
+            {
+                "experimento": f"retinanet-federado-{estrategia}",
+                "modelo": "RetinaNet R50-FPN v2",
+                "estrategia": estrategia,
+                "n_clientes": len(self.clientes),
+                "particao": PARTICAO,
+                "rodadas": RODADAS,
+                "epocas_locais": EPOCAS_LOCAIS,
+                "mu_fedprox": MU if estrategia == "fedprox" else None,
+                "parametros_modelo": self.n_parametros,
+                "tamanho_modelo_mb": self.bytes_modelo / 1e6,
+                "mb_por_envio": self.bytes_enviados / 1e6,
+                "hiperparametros": PARAMS,
+                "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
+            }
+        )
+
+    # --------------------------------------------------------------
+    def _carregar(self, cliente=None):
+        estado = OrderedDict(self.estado_global)
+        if self.estrategia == "fedbn" and cliente is not None:
+            estado.update(cliente.estado_bn)
+        self.model.load_state_dict(estado, strict=True)
+        self.model.to(self.device)
+
+    def treinar_cliente(self, rodada, cliente):
+        self._carregar(cliente)
+        exp = self.exp
+        parametros = [p for p in self.model.parameters() if p.requires_grad]
+        exp.optimizer = torch.optim.SGD(
+            parametros,
+            lr=float(PARAMS["learning_rate"]),
+            momentum=float(PARAMS["momentum"]),
+            weight_decay=float(PARAMS["weight_decay"]),
+        )
+        exp.scaler = torch.amp.GradScaler("cuda", enabled=exp.amp)
+        loader = cliente.dataloader(rodada)
+        lotes = len(loader)
+        passos_totais = RODADAS * EPOCAS_LOCAIS * lotes
+        aquecimento = min(int(PARAMS["warmup_steps"]), max(1, passos_totais // 10)) / passos_totais
+        inicio = (rodada - 1) * EPOCAS_LOCAIS * lotes
+        exp.scheduler = torch.optim.lr_scheduler.LambdaLR(
+            exp.optimizer, lambda passo: fator_lr((inicio + passo) / passos_totais, aquecimento)
+        )
+        exp.passos_otimizador = 0
+        exp.perda_extra = None
+        if self.estrategia == "fedprox" and MU > 0:
+            referencia = [p.detach().clone() for p in parametros]
+
+            def termo_proximal():
+                return (MU / 2.0) * sum(
+                    torch.sum((p.float() - r.float()) ** 2) for p, r in zip(parametros, referencia)
+                )
+
+            exp.perda_extra = termo_proximal
+
+        exp.total_epochs = RODADAS * EPOCAS_LOCAIS
+        perdas, tempos_epoca = [], []
+        with trk.Medidor() as medidor:
+            for e in range(1, EPOCAS_LOCAIS + 1):
+                exp.current_epoch = (rodada - 1) * EPOCAS_LOCAIS + e - 1
+                t0 = time.perf_counter()
+                loss, metricas = exp.training_loop(loader)
+                if torch.cuda.is_available():
+                    torch.cuda.synchronize()
+                tempo = time.perf_counter() - t0
+                tempos_epoca.append(tempo)
+                perdas.append(loss)
+                self.rastreador.epoca({
+                    "rodada": rodada, "cliente": cliente.indice, "epoca_local": e,
+                    "tempo_s": tempo, "loss": loss, "lotes": lotes,
+                })
+        exp.perda_extra = None
+
+        estado = copiar_estado(self.model)
+        a = coeficiente_fednova(exp.passos_otimizador, PARAMS["momentum"])
+        upload = trk.bytes_do_estado(estado, self.chaves_enviadas)
+        if self.estrategia == "fednova":
+            upload += 16  # passos locais e a_i (dois float64)
+        download = self.bytes_enviados
+        r = medidor.resultado
+        self.rastreador.cliente({
+            "rodada": rodada,
+            "cliente": cliente.indice,
+            "n_treino": cliente.n_treino,
+            "lotes_por_epoca": lotes,
+            "epocas": EPOCAS_LOCAIS,
+            "passos_otimizador": exp.passos_otimizador,
+            "loss": float(np.mean(perdas)),
+            "lr_final": exp.optimizer.param_groups[0]["lr"],
+            "tempo_treino_s": r["tempo_s"],
+            "tempo_por_epoca_s": float(np.mean(tempos_epoca)),
+            "pico_vram_alocada_mib": r["pico_vram_alocada_mib"],
+            "pico_vram_reservada_mib": r["pico_vram_reservada_mib"],
+            "pico_ram_mib": r["pico_ram_mib"],
+            "delta_ram_mib": r["delta_ram_mib"],
+            "energia_gpu_j": r["energia_gpu_j"],
+            "potencia_media_w": r["potencia_media_w"],
+            "download_bytes": download,
+            "upload_bytes": upload,
+            "download_mb": download / 1e6,
+            "upload_mb": upload / 1e6,
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        })
+        self.comunicacao_acumulada += download + upload
+        return {
+            "cliente": cliente,
+            "n_treino": cliente.n_treino,
+            "estado": estado,
+            "a_fednova": a,
+            "passos": exp.passos_otimizador,
+            "loss": float(np.mean(perdas)),
+            "bytes": download + upload,
+        }
+
+    def agregar_rodada(self, rodada, resultados):
+        # A agregacao dura frações de segundo: amostra a RAM a cada 5 ms.
+        with trk.Medidor(intervalo=0.005) as medidor:
+            self.estado_global = agregar(
+                self.estrategia, self.estado_global, resultados,
+                self.chaves_enviadas, self.chaves_parametro,
+            )
+        if self.estrategia == "fedbn":
+            for r in resultados:
+                r["cliente"].estado_bn = OrderedDict((k, r["estado"][k]) for k in self.chaves_bn)
+        m = medidor.resultado
+        linha = {
+            "rodada": rodada,
+            "clientes": len(resultados),
+            "tempo_agregacao_s": m["tempo_s"],
+            "pico_ram_mib": m["pico_ram_mib"],
+            "delta_ram_mib": m["delta_ram_mib"],
+            # um servidor real guarda os N modelos recebidos + o global + o novo
+            "memoria_modelos_mib": (len(resultados) + 2) * self.bytes_enviados / trk.MIB,
+            "comunicacao_rodada_gb": sum(r["bytes"] for r in resultados) / 1e9,
+            "comunicacao_acumulada_gb": self.comunicacao_acumulada / 1e9,
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        if self.estrategia == "fednova":
+            linha["passos_locais"] = ";".join(str(r["passos"]) for r in resultados)
+            linha["a_fednova"] = ";".join(f"{r['a_fednova']:.2f}" for r in resultados)
+        self.rastreador.agregacao(linha)
+
+    # --------------------------------------------------------------
+    def inferir(self, nome_particao):
+        """Registros de deteccao da validacao/teste com o modelo da rodada."""
+        if self.estrategia != "fedbn":
+            self._carregar()
+            particao = self.particao_validacao if nome_particao == "validacao" else self.particao_teste
+            return self.exp.inferir_particao(particao, nome_particao)
+        registros = []
+        for cliente in self.clientes:
+            particao = cliente.validacao if nome_particao == "validacao" else cliente.teste
+            if not particao.nomes:
+                continue
+            self._carregar(cliente)
+            registros += self.exp.inferir_particao(particao, f"{nome_particao} c{cliente.indice}")
+        return registros
+
+    def validar(self, rodada):
+        registros = self.inferir("validacao")
+        metricas = self.exp.metricas(registros, SCORE_THRESHOLD)
+        limiar, f1_limiar = self.exp.melhor_limiar(registros)
+        metricas["BEST_THRESHOLD"] = limiar
+        metricas["F1_BEST_THRESHOLD"] = f1_limiar
+        log(f"fl/valid > rodada {rodada}: " + self.exp._formatar(metricas))
+        if metricas["AP_VOC"] > self.melhor_ap:
+            anterior = self.melhor_ap
+            self.melhor_ap = metricas["AP_VOC"]
+            self.melhor_rodada = rodada
+            self.melhor_limiar = limiar
+            self.salvar(self.checkpoint, rodada, limiar, metricas)
+            log(
+                f"fl/ckpt > nova melhor AP (IoU {EVAL_IOU}) na validacao: {anterior:.4f} -> "
+                f"{self.melhor_ap:.4f} na rodada {rodada}; limiar escolhido={limiar:.2f}"
+            )
+        else:
+            log(f"fl/ckpt > sem melhora: AP atual={metricas['AP_VOC']:.4f}, melhor={self.melhor_ap:.4f} (rodada {self.melhor_rodada})")
+        return metricas
+
+    def salvar(self, caminho, rodada, limiar, metricas=None):
+        caminho = Path(caminho)
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        conteudo = {
+            "modelo": self.estado_global,
+            "rodada": rodada,
+            "limiar": limiar,
+            "estrategia": self.estrategia,
+            "metricas_validacao": metricas,
+        }
+        if self.estrategia == "fedbn":
+            conteudo["bn_por_cliente"] = {c.indice: c.estado_bn for c in self.clientes}
+        torch.save(conteudo, caminho)
+
+    def carregar_melhor(self):
+        conteudo = torch.load(self.checkpoint, map_location="cpu", weights_only=False)
+        self.estado_global = conteudo["modelo"]
+        if self.estrategia == "fedbn":
+            for cliente in self.clientes:
+                cliente.estado_bn = conteudo["bn_por_cliente"][cliente.indice]
+        self.melhor_limiar = float(conteudo["limiar"])
+        log(f"fl/ckpt > checkpoint da rodada {conteudo['rodada']} com limiar {self.melhor_limiar:.2f}")
+
+    # --------------------------------------------------------------
+    def executar(self):
+        log(
+            f"fl/srv > INICIO: {self.estrategia}, {len(self.clientes)} clientes ({PARTICAO}), "
+            f"{RODADAS} rodadas x {EPOCAS_LOCAIS} epoca(s) local(is)"
+            + (f", mu={MU}" if self.estrategia == "fedprox" else "")
+        )
+        for rodada in range(1, RODADAS + 1):
+            t_rodada = time.time()
+            log(f"fl/srv > ===== rodada {rodada}/{RODADAS} =====")
+            resultados = []
+            for cliente in self.clientes:
+                resultados.append(self.treinar_cliente(rodada, cliente))
+            self.agregar_rodada(rodada, resultados)
+            self.ultimos_resultados = resultados
+
+            linha = {
+                "rodada": rodada,
+                "train_loss": float(np.average(
+                    [r["loss"] for r in resultados], weights=[r["n_treino"] for r in resultados]
+                )),
+                "lr": self.exp.optimizer.param_groups[0]["lr"],
+            }
+            if rodada % VAL_EVERY == 0 or rodada == RODADAS:
+                metricas = self.validar(rodada)
+                linha.update({f"val_{k}": float(v) for k, v in metricas.items()})
+            linha["tempo_rodada_s"] = time.time() - t_rodada
+            linha["comunicacao_acumulada_gb"] = self.comunicacao_acumulada / 1e9
+            linha["timestamp"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            append_csv(OUTPUT_DIR / "results.csv", linha)
+            log(
+                f"fl/srv > rodada {rodada}/{RODADAS} concluida em {linha['tempo_rodada_s']:.0f}s; "
+                f"loss_treino={linha['train_loss']:.4f}"
+                + (f", F1_val={linha['val_F1']:.4f}, AP_VOC_val={linha['val_AP_VOC']:.4f}" if "val_F1" in linha else "")
+            )
+        self.salvar(OUTPUT_DIR / "model_final.pt", RODADAS, self.melhor_limiar)
+
+    def testar(self):
+        log("fl/teste > avaliacao final no conjunto de teste")
+        self.carregar_melhor()
+        registros = self.inferir("teste")
+        metricas = self.exp.metricas(registros, SCORE_THRESHOLD)
+        log(f"fl/teste > limiar {SCORE_THRESHOLD:.2f} (tese): " + self.exp._formatar(metricas))
+        if abs(self.melhor_limiar - SCORE_THRESHOLD) > 1e-9:
+            ajustado = self.exp.metricas(registros, self.melhor_limiar)
+            log(f"fl/teste > limiar {self.melhor_limiar:.2f} (escolhido na validacao): " + self.exp._formatar(ajustado))
+            for chave in ("PRECISION", "RECALL", "F1", "AP_TESE"):
+                metricas[f"{chave}_VAL_THRESHOLD"] = ajustado[chave]
+            metricas["VAL_THRESHOLD"] = self.melhor_limiar
+        metricas["MELHOR_RODADA"] = self.melhor_rodada
+        log(
+            "fl/teste > referencia centralizada (optunaFocalF1, Flautim 2.0): "
+            "P=0.8546, R=0.8713, F1=0.8629, AP_TESE=0.8427, AP_VOC=0.9369"
+        )
+        return {k: float(v) for k, v in metricas.items()}
+
+    def escalabilidade(self):
+        """Tempo de agregacao com N clientes (estados reais, replicados se preciso)."""
+        base = self.ultimos_resultados
+        if not base:
+            return
+        for n in ESCALABILIDADE_N:
+            replicados = [
+                {**base[i % len(base)], "estado": OrderedDict(
+                    (k, v.clone()) for k, v in base[i % len(base)]["estado"].items()
+                )}
+                for i in range(n)
+            ]
+            tempos, deltas = [], []
+            for _ in range(max(1, ESCALABILIDADE_REPETICOES)):
+                with trk.Medidor(intervalo=0.005) as medidor:
+                    novo = agregar(self.estrategia, self.estado_global, replicados,
+                                   self.chaves_enviadas, self.chaves_parametro)
+                del novo
+                tempos.append(medidor.resultado["tempo_s"])
+                deltas.append(medidor.resultado["delta_ram_mib"])
+            self.rastreador.escala({
+                "n_clientes": n,
+                "repeticoes": len(tempos),
+                "tempo_agregacao_medio_s": float(np.mean(tempos)),
+                "tempo_agregacao_desvio_s": float(np.std(tempos)),
+                "delta_ram_mib": float(np.max(deltas)),
+                "memoria_modelos_mib": (n + 2) * self.bytes_enviados / trk.MIB,
+                "mb_recebidos": n * self.bytes_enviados / 1e6,
+            })
+            del replicados
+            gc.collect()
+
+
+# ##################################################################
+# Ponto de entrada
+# ##################################################################
+def diagnostico_ambiente():
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    log(
+        "rtn/run > ambiente",
+        details=(
+            f"python={platform.python_version()} torch={torch.__version__} "
+            f"cuda={torch.cuda.is_available()} cwd={os.getcwd()} codigo={CODE_DIR} output={OUTPUT_DIR}"
+        ),
+    )
+    if torch.cuda.is_available():
+        livre, total = torch.cuda.mem_get_info()
+        log(f"rtn/run > gpu: {torch.cuda.get_device_name(0)}; VRAM livre={livre / 1024**3:.1f}/{total / 1024**3:.1f} GiB")
+    else:
+        log(
+            "rtn/run > AVISO: torch nao enxerga GPU; o treino vai rodar na CPU "
+            f"(torch {torch.__version__}, CUDA do torch={torch.version.cuda})"
+        )
+    # A epoca levou ~8 min numa H200 inteira e ~6 min numa fatia MIG: a
+    # suspeita e a CPU do pod. Registrar o que o processo tem de CPU.
+    cota = ""
+    try:
+        cota = Path("/sys/fs/cgroup/cpu.max").read_text().strip()
+    except Exception:
+        pass
+    afinidade = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else "?"
+    log(
+        f"rtn/run > cpu: os.cpu_count={os.cpu_count()}, afinidade={afinidade}, "
+        f"cgroup cpu.max={cota or '?'}, torch threads={torch.get_num_threads()}"
+    )
+    variaveis = {k: v for k, v in sorted(os.environ.items()) if k.startswith("RETINA_")}
+    log(f"rtn/run > variaveis RETINA_*: {variaveis or 'nenhuma (padroes)'}")
+
+
+def montar_dataset():
+    anotacao = DATASET_PATH / "Annotation.csv"
+    imagens = DATASET_PATH / "images"
+    faltando = [
+        nome for nome, ok in (
+            ("Dataset/", DATASET_PATH.is_dir()),
+            ("Dataset/Annotation.csv", anotacao.is_file()),
+            ("Dataset/images/", imagens.is_dir()),
+        ) if not ok
+    ]
+    if faltando:
+        log(f"rtn/run > ERRO FATAL: faltando no upload: {faltando} (procurado em {DATASET_PATH})")
+        raise SystemExit(1)
+    with etapa("construcao do Dataset", object="dataset"):
+        return RetinaDataset.RetinaDataset(
+            dataset_path=str(DATASET_PATH),
+            tile_size=TILE_SIZE,
+            tile_overlap=TILE_OVERLAP,
+            crops_per_image=CROPS_PER_IMAGE,
+            target_box_size=TARGET_BOX,
+            scale=SCALE,
+            max_images=MAX_IMAGES,
+            batch_size=int(PARAMS["batch_size"]),
+            num_workers=NUM_WORKERS,
+            seed=SEED,
+            excluir_imagens=EXCLUDE_IMAGES,
+        )
+
+
+def main():
+    if ESTRATEGIA not in ESTRATEGIAS:
+        log(f"rtn/run > ERRO FATAL: RETINA_FL_ESTRATEGIA={ESTRATEGIA}; use uma de {ESTRATEGIAS}")
+        raise SystemExit(1)
+    log(f"rtn/run > experimento federado: retinanet-{ESTRATEGIA}")
+    diagnostico_ambiente()
+    log(f"rtn/run > hiperparametros (optunaFocalF1 trial 9): {json.dumps(PARAMS)}")
+    torch.manual_seed(SEED)
+    np.random.seed(SEED)
+    try:
+        dataset = montar_dataset()
+    except SystemExit:
+        raise
+    except Exception as erro:
+        log_erro("falha ao construir o dataset", erro)
+        raise SystemExit(1)
+
+    with etapa("montar servidor e clientes", object="fl"):
+        federado = Federado(dataset, ESTRATEGIA)
+
+    treino_falhou = False
+    try:
+        with etapa(f"treino federado ({ESTRATEGIA})", object="fl"):
+            federado.executar()
+    except Exception:
+        treino_falhou = True
+
+    metricas = {}
+    if federado.checkpoint.is_file():
+        try:
+            metricas = federado.testar()
+            with open(OUTPUT_DIR / "test_metrics.json", "w") as arquivo:
+                json.dump(
+                    {"estrategia": ESTRATEGIA, "params": PARAMS, "rodadas": RODADAS,
+                     "epocas_locais": EPOCAS_LOCAIS, "clientes": len(federado.clientes),
+                     "particao": PARTICAO, "metricas": metricas},
+                    arquivo, indent=2,
+                )
+        except Exception as erro:
+            log_erro("falha ao avaliar o teste", erro)
+
+    try:
+        with etapa("escalabilidade da agregacao", object="tracker"):
+            federado.escalabilidade()
+    except Exception as erro:
+        log_erro("falha na medicao de escalabilidade (o treino nao foi afetado)", erro)
+    try:
+        federado.rastreador.finalizar(
+            metricas, {"melhor_rodada": federado.melhor_rodada, "treino_falhou": treino_falhou}
+        )
+    except Exception as erro:
+        log_erro("falha ao gravar o resumo do tracker", erro)
+
+    if treino_falhou:
+        log("rtn/run > execucao finalizada COM ERRO no treino")
+        raise SystemExit(1)
+    log("rtn/run > execucao finalizada")
