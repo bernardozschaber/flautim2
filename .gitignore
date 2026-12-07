@@ -1,0 +1,8 @@
+.DS_Store
+__pycache__/
+# Dataset sobe junto com o codigo, mas nao vai para o git
+**/upload/Dataset/
+# Pesos e pacotes de saida da plataforma (grandes demais para o git)
+*.pt
+*.tar
+*.zip
