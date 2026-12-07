@@ -123,6 +123,10 @@ class RetinaExperiment:
         self.best_threshold = self.score_threshold
         self.current_epoch = 0
         self.completed_epochs = 0
+        # Ganchos do treino federado (federado.py): termo somado a perda
+        # de cada lote (FedProx) e passos do otimizador dados (FedNova).
+        self.perda_extra = None
+        self.passos_otimizador = 0
         log("rtn/exp > experimento centralizado criado")
         log(f"rtn/exp > dispositivo selecionado: {self.device}")
         if self.device.type == "cuda":
@@ -209,6 +213,9 @@ class RetinaExperiment:
             with torch.autocast(device_type=self.device.type, enabled=self.amp):
                 perdas = self.model(imagens, alvos)
                 loss = sum(perdas.values())
+            if self.perda_extra is not None:
+                # fora do autocast: o termo e calculado em fp32
+                loss = loss + self.perda_extra()
 
             if not torch.isfinite(loss):
                 # Com AMP o detector as vezes estoura num lote; pular e
@@ -223,6 +230,7 @@ class RetinaExperiment:
             self.scaler.step(self.optimizer)
             self.scaler.update()
             self.scheduler.step()
+            self.passos_otimizador += 1
 
             soma_loss += float(loss.detach())
             for chave, valor in perdas.items():
