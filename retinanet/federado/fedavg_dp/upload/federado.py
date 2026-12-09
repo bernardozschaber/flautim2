@@ -31,6 +31,9 @@ Estrategias:
   - fedbn: fedavg sem as camadas BatchNorm, que ficam locais em cada
     cliente (Li et al. 2021); o backbone ResNet-50 do RetinaNet v2 tem 53.
 
+Privacidade diferencial (RETINA_DP=1, pastas *_dp): DP-SGD com Opacus no
+treino local de cada cliente, em qualquer estrategia; ver dp.py.
+
 Taxa de aprendizado: o mesmo aquecimento + cosseno do centralizado,
 estendido sobre todas as rodadas (o progresso de cada passo local e a
 fracao do treino total); o otimizador (e o momentum) recomeca a cada
@@ -321,10 +324,6 @@ class Federado:
         self.model.to(self.device)
         self.modelo_dp = None
         if dp.ATIVO:
-            if estrategia != "fedavg":
-                # o termo do FedProx nao entra no gradiente por amostra e
-                # o FedBN nao tem BN para manter local
-                raise RetinaError(f"RETINA_DP=1 so foi implementado com fedavg (pedido: {estrategia})")
             treinaveis = set(dp.preparar_modelo(self.model))
             self.exp.amp = False  # gradiente por amostra em fp32
             self.exp.grad_clip = 0.0  # o corte passa a ser por amostra
@@ -332,14 +331,17 @@ class Federado:
 
         self.estado_global = copiar_estado(self.model)
         self.chaves_parametro = {n for n, _ in self.model.named_parameters()}
-        self.chaves_bn = chaves_batchnorm(self.model)
+        # Camadas de normalizacao que o FedBN mantem locais. Com DP o
+        # BatchNorm fica congelado (nada a manter local); o papel passa
+        # para as GroupNorm treinaveis (ver dp.chaves_normalizacao).
+        self.chaves_bn = dp.chaves_normalizacao(self.model) if dp.ATIVO else chaves_batchnorm(self.model)
+        self.nome_norm = "GroupNorm treinaveis" if dp.ATIVO else "BatchNorm"
+        # com DP, o que esta congelado nunca muda: nao precisa trafegar
+        candidatas = [k for k in self.estado_global if not dp.ATIVO or k in treinaveis]
         if estrategia == "fedbn":
-            self.chaves_enviadas = [k for k in self.estado_global if k not in self.chaves_bn]
-        elif dp.ATIVO:
-            # o que esta congelado nunca muda: nao precisa trafegar
-            self.chaves_enviadas = [k for k in self.estado_global if k in treinaveis]
+            self.chaves_enviadas = [k for k in candidatas if k not in self.chaves_bn]
         else:
-            self.chaves_enviadas = list(self.estado_global)
+            self.chaves_enviadas = candidatas
         self.bytes_modelo = trk.bytes_do_estado(self.estado_global)
         self.bytes_enviados = trk.bytes_do_estado(self.estado_global, self.chaves_enviadas)
         self.n_parametros = sum(p.numel() for p in self.model.parameters())
@@ -347,7 +349,7 @@ class Federado:
             f"fl/srv > estrategia={estrategia}; modelo: {self.n_parametros:,} parametros, "
             f"state_dict={self.bytes_modelo / 1e6:.1f} MB; trafega por envio="
             f"{self.bytes_enviados / 1e6:.1f} MB ({len(self.chaves_enviadas)}/{len(self.estado_global)} "
-            f"tensores; BatchNorm: {len(self.chaves_bn)} tensores"
+            f"tensores; {self.nome_norm}: {len(self.chaves_bn)} tensores"
             + (", locais" if estrategia == "fedbn" else ", agregados") + ")"
         )
 
@@ -457,7 +459,13 @@ class Federado:
                     torch.sum((p.float() - r.float()) ** 2) for p, r in zip(parametros, referencia)
                 )
 
-            exp.perda_extra = termo_proximal
+            if dp.ATIVO:
+                # O termo so depende dos pesos, nao dos dados: entra
+                # depois do corte e do ruido, sem gastar privacidade (e
+                # sem passar pelo gradiente por amostra, que nao o veria).
+                dp.somar_proximal(exp.optimizer, parametros, referencia, MU)
+            else:
+                exp.perda_extra = termo_proximal
 
         exp.total_epochs = RODADAS * EPOCAS_LOCAIS
         perdas, tempos_epoca = [], []
