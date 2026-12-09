@@ -171,10 +171,28 @@ class Medidor:
         self._amostras_potencia = 0
 
     def _rss(self):
+        """RAM do processo; com workers do DataLoader, soma a dos filhos.
+
+        Os workers herdam do processo principal (fork) o cache de imagens
+        e o compartilham sem copiar. Somar o RSS contaria esse cache uma
+        vez por worker, entao com filhos vivos usa o PSS (memoria
+        compartilhada dividida entre quem a usa), quando o SO informa.
+        """
         if psutil is None:
             return 0
         try:
-            return psutil.Process(os.getpid()).memory_info().rss
+            processo = psutil.Process(os.getpid())
+            filhos = processo.children(recursive=True)
+            if not filhos:
+                return processo.memory_info().rss
+            total = 0
+            for p in [processo] + filhos:
+                try:
+                    info = p.memory_full_info()
+                    total += getattr(info, "pss", info.rss)
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+            return total
         except Exception:
             return 0
 

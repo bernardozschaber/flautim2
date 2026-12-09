@@ -77,7 +77,11 @@ CROPS_PER_IMAGE = int(os.getenv("RETINA_CROPS_PER_IMAGE", "8"))
 TARGET_BOX = float(os.getenv("RETINA_TARGET_BOX", "40"))
 SCALE = os.getenv("RETINA_SCALE")
 SCALE = float(SCALE) if SCALE else None
-NUM_WORKERS = int(os.getenv("RETINA_NUM_WORKERS", "0"))
+# "auto": um worker por CPU da cota do pod, deixando 2 para o processo
+# principal (treino, agregacao, tracker), no maximo 8. Definido em
+# ajustar_threads(), depois de ler a cota.
+NUM_WORKERS_PEDIDO = os.getenv("RETINA_NUM_WORKERS", "auto").strip().lower()
+NUM_WORKERS = 0
 SCORE_THRESHOLD = float(os.getenv("RETINA_SCORE_THRESHOLD", "0.5"))
 EVAL_IOU = float(os.getenv("RETINA_EVAL_IOU", "0.1"))
 MAX_IMAGES = os.getenv("RETINA_MAX_IMAGES")
@@ -246,6 +250,7 @@ class Cliente:
             pin_memory=torch.cuda.is_available(),
             collate_fn=RetinaDataset.juntar_lote,
             generator=gerador,
+            worker_init_fn=RetinaDataset.semear_worker if NUM_WORKERS > 0 else None,
         )
 
 
@@ -700,6 +705,14 @@ def ajustar_threads():
         pass  # so pode ser definido antes de qualquer trabalho paralelo
     log(f"rtn/run > threads do torch: {antes} -> {torch.get_num_threads()}"
         + (" (RETINA_TORCH_THREADS)" if pedido else " (cota de CPU do pod)"))
+
+    global NUM_WORKERS
+    if NUM_WORKERS_PEDIDO in ("", "auto"):
+        NUM_WORKERS = min(8, max(0, cpus_disponiveis() - 2))
+    else:
+        NUM_WORKERS = max(0, int(NUM_WORKERS_PEDIDO))
+    log(f"rtn/run > workers do DataLoader de treino: {NUM_WORKERS}"
+        + (" (auto: CPUs da cota - 2, max 8)" if NUM_WORKERS_PEDIDO in ("", "auto") else " (RETINA_NUM_WORKERS)"))
 
 
 def diagnostico_ambiente():
