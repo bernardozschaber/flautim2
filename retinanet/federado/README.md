@@ -5,15 +5,16 @@ experimento centralizado validado (`../centralizado/optunaFocalF1`, job
 tbdataset3, F1 de teste 0,8629).
 
 ```
-fedavg/  fedprox/  fednova/  fedbn/
+fedavg/  fedprox/  fednova/  fedbn/  fedavg_dp/
   upload/    o que sobe na plataforma (código + Dataset/, fora do git)
   logs/      log do job (copiar da plataforma)
   outputs/   saídas do job (baixar da plataforma)
 sincronizar.sh   copia o código comum de fedavg/upload para as outras pastas
 ```
 
-O código é **idêntico nas quatro pastas**, exceto o `main.py`, que só fixa a
-estratégia. Para mudar algo: editar em `fedavg/upload/` e rodar
+O código é **idêntico em todas as pastas**, exceto o `main.py`, que só fixa a
+estratégia (e, no `fedavg_dp`, liga a DP). O `requirements.txt` do `fedavg_dp`
+leva também o `opacus`. Para mudar algo: editar em `fedavg/upload/` e rodar
 `./sincronizar.sh`.
 
 ## O que é igual ao centralizado
@@ -48,6 +49,42 @@ direto.
 | FedProx | FedAvg + (μ/2)‖w − w_global‖² na perda local, μ = 0,01 | 145,6 MB |
 | FedNova | média das atualizações normalizadas pelos passos locais (com a correção do momentum) | 145,6 MB + 16 B |
 | FedBN | FedAvg sem as 53 camadas BatchNorm do backbone, que ficam locais; validação e teste de cada lâmina usam o BN do cliente dono | 145,2 MB |
+
+## fedavg_dp: FedAvg com privacidade diferencial (Opacus)
+
+Cada cliente treina com DP-SGD (`dp.py`). O gradiente de cada amostra é
+cortado na norma C e o lote recebe ruído gaussiano. O servidor só vê modelos
+já privatizados, então a garantia não depende de confiar nele.
+
+- **Unidade de privacidade: a imagem.** São usados 1 recorte por imagem por
+  época e 8 épocas locais, o mesmo número de passos dos outros experimentos.
+  Com 8 recortes por época, a garantia valeria por recorte e seria cerca de
+  8× pior para a imagem.
+- **Orçamento:** ε = 8 por cliente ao fim das 30 rodadas, com δ = 10⁻³.
+  O ruído σ de cada cliente é calculado no início, pela contabilidade RDP do
+  Opacus. Os lotes são montados por embaralhamento e o ε segue a análise com
+  amostragem de Poisson, que é a aproximação usual.
+- **Modelo:**
+  - O BatchNorm vira FrozenBatchNorm2d, com as estatísticas do COCO fixas.
+    O BN mistura amostras do lote e vazaria dados.
+  - Por padrão só as duas cabeças treinam (4,8 M parâmetros). O backbone e o
+    FPN ficam congelados e, por isso, não trafegam: o envio cai de 145,6 MB
+    para 19,4 MB.
+  - Sem AMP.
+- **Ganchos no tracker:** `dp_sigma` e `dp_epsilon` em `clientes.csv`, por
+  rodada. O ε final de cada cliente vai para `resumo.json`.
+- **Atenção:** com lotes de 4 imagens e ~20–35 imagens por cliente, o ruído
+  necessário é alto (σ ≈ 3–4). Espere uma queda forte de desempenho. Este
+  primeiro run serve para calibrar.
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `RETINA_DP` | 1 no `fedavg_dp`, 0 nos outros | liga a DP |
+| `RETINA_DP_EPSILON` | 8 | ε alvo por cliente, no treino todo |
+| `RETINA_DP_DELTA` | 1e-3 | δ |
+| `RETINA_DP_CLIP` | 1.0 | norma máxima do gradiente de cada amostra (C) |
+| `RETINA_DP_RUIDO` | — | fixa σ em vez de calculá-lo pelo ε (`0` = sem ruído, para isolar o efeito do corte e do congelamento) |
+| `RETINA_DP_TREINAVEL` | `cabecas` | `fpn_cabecas` ou `tudo` treinam mais camadas (mais ruído no total) |
 
 ## Tracker de custo (todos os experimentos)
 
