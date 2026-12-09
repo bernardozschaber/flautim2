@@ -61,10 +61,9 @@ from torchvision.ops import sigmoid_focal_loss
 import RetinaDataset
 import RetinaExperiment
 import RetinaModel
+import dp
 import tracker as trk
-from fl_common import (
-    CODE_DIR, OUTPUT_DIR, RetinaError, ajustar_cpu, append_csv, etapa, log, log_erro,
-)
+from fl_common import CODE_DIR, OUTPUT_DIR, RetinaError, append_csv, etapa, log, log_erro
 
 ESTRATEGIAS = ("fedavg", "fedprox", "fednova", "fedbn")
 ESTRATEGIA = os.getenv("RETINA_FL_ESTRATEGIA", "fedavg").strip().lower()
@@ -318,12 +317,25 @@ class Federado:
         self.model, self.exp = construir(dataset, PARAMS, self.checkpoint)
         self.device = self.exp.device
         self.model.to(self.device)
+        self.modelo_dp = None
+        if dp.ATIVO:
+            if estrategia != "fedavg":
+                # o termo do FedProx nao entra no gradiente por amostra e
+                # o FedBN nao tem BN para manter local
+                raise RetinaError(f"RETINA_DP=1 so foi implementado com fedavg (pedido: {estrategia})")
+            treinaveis = set(dp.preparar_modelo(self.model))
+            self.exp.amp = False  # gradiente por amostra em fp32
+            self.exp.grad_clip = 0.0  # o corte passa a ser por amostra
+            self.modelo_dp = dp.embrulhar(self.model)
 
         self.estado_global = copiar_estado(self.model)
         self.chaves_parametro = {n for n, _ in self.model.named_parameters()}
         self.chaves_bn = chaves_batchnorm(self.model)
         if estrategia == "fedbn":
             self.chaves_enviadas = [k for k in self.estado_global if k not in self.chaves_bn]
+        elif dp.ATIVO:
+            # o que esta congelado nunca muda: nao precisa trafegar
+            self.chaves_enviadas = [k for k in self.estado_global if k in treinaveis]
         else:
             self.chaves_enviadas = list(self.estado_global)
         self.bytes_modelo = trk.bytes_do_estado(self.estado_global)
@@ -360,6 +372,17 @@ class Federado:
             self.clientes.append(Cliente(i, nomes, dataset, comuns))
         if not self.clientes:
             raise RetinaError("nenhum cliente com imagens de treino")
+        if dp.ATIVO:
+            lote = int(PARAMS["batch_size"])
+            for cliente in self.clientes:
+                n = len(cliente.treino)
+                cliente.dp = dp.Contador(n, lote, dp.passos_totais(n, lote, RODADAS, EPOCAS_LOCAIS))
+                log(
+                    f"fl/dp > cliente {cliente.indice}: {n} amostras, taxa de amostragem="
+                    f"{cliente.dp.taxa:.3f}, {cliente.dp.passos_totais} passos, sigma="
+                    f"{cliente.dp.sigma:.3f}, corte C={dp.CORTE}, alvo "
+                    + (f"epsilon={dp.EPSILON} (delta={dp.DELTA})" if not dp.RUIDO else "sigma fixo")
+                )
         if estrategia == "fedbn":
             for cliente in self.clientes:
                 cliente.estado_bn = OrderedDict(
@@ -375,9 +398,10 @@ class Federado:
 
         self.rastreador = trk.Rastreador(
             {
-                "experimento": f"retinanet-federado-{estrategia}",
+                "experimento": f"retinanet-federado-{estrategia}" + ("-dp" if dp.ATIVO else ""),
                 "modelo": "RetinaNet R50-FPN v2",
-                "estrategia": estrategia,
+                "estrategia": estrategia + ("+dp" if dp.ATIVO else ""),
+                "dp": dp.config() if dp.ATIVO else None,
                 "n_clientes": len(self.clientes),
                 "particao": PARTICAO,
                 "rodadas": RODADAS,
@@ -410,6 +434,9 @@ class Federado:
             weight_decay=float(PARAMS["weight_decay"]),
         )
         exp.scaler = torch.amp.GradScaler("cuda", enabled=exp.amp)
+        if dp.ATIVO:
+            # antes do scheduler, que passa a agir sobre o DPOptimizer
+            exp.optimizer = cliente.dp.otimizador(exp.optimizer)
         loader = cliente.dataloader(rodada)
         lotes = len(loader)
         passos_totais = RODADAS * EPOCAS_LOCAIS * lotes
@@ -432,20 +459,25 @@ class Federado:
 
         exp.total_epochs = RODADAS * EPOCAS_LOCAIS
         perdas, tempos_epoca = [], []
-        with trk.Medidor() as medidor:
-            for e in range(1, EPOCAS_LOCAIS + 1):
-                exp.current_epoch = (rodada - 1) * EPOCAS_LOCAIS + e - 1
-                t0 = time.perf_counter()
-                loss, metricas = exp.training_loop(loader)
-                if torch.cuda.is_available():
-                    torch.cuda.synchronize()
-                tempo = time.perf_counter() - t0
-                tempos_epoca.append(tempo)
-                perdas.append(loss)
-                self.rastreador.epoca({
-                    "rodada": rodada, "cliente": cliente.indice, "epoca_local": e,
-                    "tempo_s": tempo, "loss": loss, "lotes": lotes,
-                })
+        if self.modelo_dp is not None:
+            exp.model = self.modelo_dp  # so no treino; avaliar/salvar usa o modelo puro
+        try:
+            with trk.Medidor() as medidor:
+                for e in range(1, EPOCAS_LOCAIS + 1):
+                    exp.current_epoch = (rodada - 1) * EPOCAS_LOCAIS + e - 1
+                    t0 = time.perf_counter()
+                    loss, metricas = exp.training_loop(loader)
+                    if torch.cuda.is_available():
+                        torch.cuda.synchronize()
+                    tempo = time.perf_counter() - t0
+                    tempos_epoca.append(tempo)
+                    perdas.append(loss)
+                    self.rastreador.epoca({
+                        "rodada": rodada, "cliente": cliente.indice, "epoca_local": e,
+                        "tempo_s": tempo, "loss": loss, "lotes": lotes,
+                    })
+        finally:
+            exp.model = self.model
         exp.perda_extra = None
 
         estado = copiar_estado(self.model)
@@ -476,6 +508,7 @@ class Federado:
             "upload_bytes": upload,
             "download_mb": download / 1e6,
             "upload_mb": upload / 1e6,
+            **({"dp_sigma": cliente.dp.sigma, "dp_epsilon": cliente.dp.epsilon()} if dp.ATIVO else {}),
             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         })
         self.comunicacao_acumulada += download + upload
@@ -669,9 +702,52 @@ class Federado:
 # ##################################################################
 # Ponto de entrada
 # ##################################################################
+def cpus_disponiveis():
+    """CPUs que o processo pode usar de fato: cota do cgroup e afinidade.
+
+    os.cpu_count() devolve os nucleos do no inteiro (224 na plataforma),
+    mas o pod tem cota de 6 CPUs. Com 112 threads o kernel pausa o
+    processo na maior parte de cada janela e a agregacao, que leva
+    0,05 s, passou a levar 15-110 s.
+    """
+    limites = []
+    if hasattr(os, "sched_getaffinity"):
+        limites.append(len(os.sched_getaffinity(0)))
+    try:  # cgroup v2: "<cota> <periodo>" ou "max <periodo>"
+        cota, periodo = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        if cota != "max":
+            limites.append(math.ceil(int(cota) / int(periodo)))
+    except Exception:
+        try:  # cgroup v1
+            cota = int(Path("/sys/fs/cgroup/cpu/cpu.cfs_quota_us").read_text())
+            periodo = int(Path("/sys/fs/cgroup/cpu/cpu.cfs_period_us").read_text())
+            if cota > 0:
+                limites.append(math.ceil(cota / periodo))
+        except Exception:
+            pass
+    return max(1, min(limites)) if limites else (os.cpu_count() or 1)
+
+
 def ajustar_threads():
+    """Limita as threads do torch as CPUs disponiveis (RETINA_TORCH_THREADS sobrescreve)."""
+    antes = torch.get_num_threads()
+    pedido = os.environ.get("RETINA_TORCH_THREADS", "").strip()
+    n = int(pedido) if pedido else cpus_disponiveis()
+    torch.set_num_threads(n)
+    try:
+        torch.set_num_interop_threads(n)
+    except RuntimeError:
+        pass  # so pode ser definido antes de qualquer trabalho paralelo
+    log(f"rtn/run > threads do torch: {antes} -> {torch.get_num_threads()}"
+        + (" (RETINA_TORCH_THREADS)" if pedido else " (cota de CPU do pod)"))
+
     global NUM_WORKERS
-    _, NUM_WORKERS = ajustar_cpu(NUM_WORKERS_PEDIDO)
+    if NUM_WORKERS_PEDIDO in ("", "auto"):
+        NUM_WORKERS = min(8, max(0, cpus_disponiveis() - 2))
+    else:
+        NUM_WORKERS = max(0, int(NUM_WORKERS_PEDIDO))
+    log(f"rtn/run > workers do DataLoader de treino: {NUM_WORKERS}"
+        + (" (auto: CPUs da cota - 2, max 8)" if NUM_WORKERS_PEDIDO in ("", "auto") else " (RETINA_NUM_WORKERS)"))
 
 
 def diagnostico_ambiente():
@@ -783,9 +859,15 @@ def main():
     except Exception as erro:
         log_erro("falha na medicao de escalabilidade (o treino nao foi afetado)", erro)
     try:
-        federado.rastreador.finalizar(
-            metricas, {"melhor_rodada": federado.melhor_rodada, "treino_falhou": treino_falhou}
-        )
+        extras = {"melhor_rodada": federado.melhor_rodada, "treino_falhou": treino_falhou}
+        if dp.ATIVO:
+            gasto = {c.indice: c.dp.epsilon() for c in federado.clientes}
+            extras["dp_epsilon_por_cliente"] = gasto
+            extras["dp_epsilon_max"] = max(gasto.values())
+            extras["dp_sigma_por_cliente"] = {c.indice: c.dp.sigma for c in federado.clientes}
+            log(f"fl/dp > epsilon gasto por cliente (delta={dp.DELTA}): "
+                + ", ".join(f"c{i}={e:.2f}" for i, e in gasto.items()))
+        federado.rastreador.finalizar(metricas, extras)
     except Exception as erro:
         log_erro("falha ao gravar o resumo do tracker", erro)
 
