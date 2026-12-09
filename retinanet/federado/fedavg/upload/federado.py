@@ -662,8 +662,49 @@ class Federado:
 # ##################################################################
 # Ponto de entrada
 # ##################################################################
+def cpus_disponiveis():
+    """CPUs que o processo pode usar de fato: cota do cgroup e afinidade.
+
+    os.cpu_count() devolve os nucleos do no inteiro (224 na plataforma),
+    mas o pod tem cota de 6 CPUs. Com 112 threads o kernel pausa o
+    processo na maior parte de cada janela e a agregacao, que leva
+    0,05 s, passou a levar 15-110 s.
+    """
+    limites = []
+    if hasattr(os, "sched_getaffinity"):
+        limites.append(len(os.sched_getaffinity(0)))
+    try:  # cgroup v2: "<cota> <periodo>" ou "max <periodo>"
+        cota, periodo = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        if cota != "max":
+            limites.append(math.ceil(int(cota) / int(periodo)))
+    except Exception:
+        try:  # cgroup v1
+            cota = int(Path("/sys/fs/cgroup/cpu/cpu.cfs_quota_us").read_text())
+            periodo = int(Path("/sys/fs/cgroup/cpu/cpu.cfs_period_us").read_text())
+            if cota > 0:
+                limites.append(math.ceil(cota / periodo))
+        except Exception:
+            pass
+    return max(1, min(limites)) if limites else (os.cpu_count() or 1)
+
+
+def ajustar_threads():
+    """Limita as threads do torch as CPUs disponiveis (RETINA_TORCH_THREADS sobrescreve)."""
+    antes = torch.get_num_threads()
+    pedido = os.environ.get("RETINA_TORCH_THREADS", "").strip()
+    n = int(pedido) if pedido else cpus_disponiveis()
+    torch.set_num_threads(n)
+    try:
+        torch.set_num_interop_threads(n)
+    except RuntimeError:
+        pass  # so pode ser definido antes de qualquer trabalho paralelo
+    log(f"rtn/run > threads do torch: {antes} -> {torch.get_num_threads()}"
+        + (" (RETINA_TORCH_THREADS)" if pedido else " (cota de CPU do pod)"))
+
+
 def diagnostico_ambiente():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    ajustar_threads()
     log(
         "rtn/run > ambiente",
         details=(
@@ -679,8 +720,7 @@ def diagnostico_ambiente():
             "rtn/run > AVISO: torch nao enxerga GPU; o treino vai rodar na CPU "
             f"(torch {torch.__version__}, CUDA do torch={torch.version.cuda})"
         )
-    # A epoca levou ~8 min numa H200 inteira e ~6 min numa fatia MIG: a
-    # suspeita e a CPU do pod. Registrar o que o processo tem de CPU.
+    # Registrar o que o processo tem de CPU (ver ajustar_threads).
     cota = ""
     try:
         cota = Path("/sys/fs/cgroup/cpu.max").read_text().strip()
