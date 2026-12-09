@@ -1,6 +1,14 @@
 """Privacidade diferencial (DP-SGD com Opacus) no treino local dos clientes.
 
-Ligado por RETINA_DP=1 (o main.py do experimento fedavg_dp faz isso).
+Ligado por RETINA_DP=1 (os main.py das pastas *_dp fazem isso). Vale
+para as quatro estrategias:
+- FedAvg e FedNova: nada muda no servidor (a agregacao e
+  pos-processamento de modelos ja privatizados).
+- FedProx: o termo proximal so depende dos pesos; entra no gradiente
+  depois do corte e do ruido (somar_proximal), sem gastar privacidade.
+- FedBN: com DP o BatchNorm fica congelado, entao o que fica local em
+  cada cliente sao as camadas de normalizacao treinaveis (as GroupNorm
+  das cabecas), mesma ideia do FedBN (chaves_normalizacao).
 Cada cliente treina com DP-SGD: o gradiente de cada amostra e cortado
 na norma C e o lote recebe ruido gaussiano N(0, (sigma*C)^2). O servidor
 so ve modelos ja privatizados (DP local por cliente, sem confiar no
@@ -104,6 +112,37 @@ def preparar_modelo(model):
         f"{TREINAVEL} ({len(treinaveis)} tensores, {n:,} parametros)"
     )
     return treinaveis
+
+
+def chaves_normalizacao(model):
+    """Entradas do state_dict das GroupNorm treinaveis (as locais no FedBN com DP)."""
+    chaves = set()
+    for nome, modulo in model.named_modules():
+        if isinstance(modulo, nn.GroupNorm) and any(p.requires_grad for p in modulo.parameters()):
+            for sufixo in modulo.state_dict().keys():
+                chaves.add(f"{nome}.{sufixo}" if nome else sufixo)
+    return chaves
+
+
+def somar_proximal(otimizador, parametros, referencia, mu):
+    """FedProx com DP: soma mu*(w - w_global) ao gradiente ja privatizado.
+
+    O DPOptimizer corta e soma ruido em pre_step() e so depois chama o
+    passo do SGD. O termo proximal nao passa pelo gradiente por amostra
+    (nao vem de nenhuma camada), e nem precisa: nao depende dos dados.
+    """
+    pre_step = otimizador.pre_step
+
+    def pre_step_com_proximal(closure=None):
+        seguir = pre_step(closure)
+        if seguir:
+            with torch.no_grad():
+                for p, r in zip(parametros, referencia):
+                    if p.grad is not None:
+                        p.grad.add_(p - r, alpha=mu)
+        return seguir
+
+    otimizador.pre_step = pre_step_com_proximal
 
 
 def embrulhar(model):
