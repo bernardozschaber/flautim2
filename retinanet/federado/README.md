@@ -5,7 +5,8 @@ experimento centralizado validado (`../centralizado/optunaFocalF1`, job
 tbdataset3, F1 de teste 0,8629).
 
 ```
-fedavg/  fedprox/  fednova/  fedbn/  fedavg_dp/
+fedavg/     fedprox/     fednova/     fedbn/       sem DP
+fedavg_dp/  fedprox_dp/  fednova_dp/  fedbn_dp/    com DP (Opacus)
   upload/    o que sobe na plataforma (código + Dataset/, fora do git)
   logs/      log do job (copiar da plataforma)
   outputs/   saídas do job (baixar da plataforma)
@@ -13,8 +14,8 @@ sincronizar.sh   copia o código comum de fedavg/upload para as outras pastas
 ```
 
 O código é **idêntico em todas as pastas**, exceto o `main.py`, que só fixa a
-estratégia (e, no `fedavg_dp`, liga a DP). O `requirements.txt` do `fedavg_dp`
-leva também o `opacus`. Para mudar algo: editar em `fedavg/upload/` e rodar
+estratégia (e, nas pastas `*_dp`, liga a DP). O `requirements.txt` das pastas
+`*_dp` leva também o `opacus`. Para mudar algo: editar em `fedavg/upload/` e rodar
 `./sincronizar.sh`.
 
 ## O que é igual ao centralizado
@@ -50,7 +51,7 @@ direto.
 | FedNova | média das atualizações normalizadas pelos passos locais (com a correção do momentum) | 145,6 MB + 16 B |
 | FedBN | FedAvg sem as 53 camadas BatchNorm do backbone, que ficam locais; validação e teste de cada lâmina usam o BN do cliente dono | 145,2 MB |
 
-## fedavg_dp: FedAvg com privacidade diferencial (Opacus)
+## Pastas *_dp: as quatro estratégias com privacidade diferencial (Opacus)
 
 Cada cliente treina com DP-SGD (`dp.py`). O gradiente de cada amostra é
 cortado na norma C e o lote recebe ruído gaussiano. O servidor só vê modelos
@@ -71,6 +72,15 @@ já privatizados, então a garantia não depende de confiar nele.
     FPN ficam congelados e, por isso, não trafegam: o envio cai de 145,6 MB
     para 19,4 MB.
   - Sem AMP.
+- **Por estratégia:**
+
+  | Estratégia | Com DP |
+  |---|---|
+  | FedAvg | igual; o servidor só faz a média de modelos já privatizados |
+  | FedNova | igual; a normalização pelos passos locais acontece no servidor |
+  | FedProx | o termo proximal μ(w − w_global) depende só dos pesos, então é somado ao gradiente depois do corte e do ruído, sem gastar privacidade |
+  | FedBN | com DP o BatchNorm fica congelado e não há nada dele para manter local; o que fica em cada cliente são as camadas de normalização treináveis, as GroupNorm das cabeças (16 tensores), seguindo a mesma ideia do FedBN |
+
 - **Ganchos no tracker:** `dp_sigma` e `dp_epsilon` em `clientes.csv`, por
   rodada. O ε final de cada cliente vai para `resumo.json`.
 - **Atenção:** com lotes de 4 imagens e ~20–35 imagens por cliente, o ruído
@@ -79,7 +89,7 @@ já privatizados, então a garantia não depende de confiar nele.
 
 | Variável | Padrão | Para quê |
 |---|---|---|
-| `RETINA_DP` | 1 no `fedavg_dp`, 0 nos outros | liga a DP |
+| `RETINA_DP` | 1 nas pastas `*_dp`, 0 nas outras | liga a DP |
 | `RETINA_DP_EPSILON` | 8 | ε alvo por cliente, no treino todo |
 | `RETINA_DP_DELTA` | 1e-3 | δ |
 | `RETINA_DP_CLIP` | 1.0 | norma máxima do gradiente de cada amostra (C) |
