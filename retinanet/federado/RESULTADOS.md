@@ -111,7 +111,7 @@ Fazer a média de 36 M de parâmetros deveria levar uma fração de segundo. Rod
 - Essa contenção provavelmente atrasa também o treino, no carregamento dos dados e no pós-processamento.
 - O FedNova durou 1 h a mais que os outros só por causa da agregação: 49 min somados nas 30 rodadas.
 
-**Correção para os próximos jobs.** Chamar `torch.set_num_threads(6)` no início, lendo a cota do cgroup. Isso deve deixar a agregação abaixo de 1 s e talvez acelerar o treino. Vale aplicar também no centralizado.
+**Corrigido depois destes jobs.** O `federado.py` agora lê a cota do cgroup e limita as threads do torch a ela (6 na plataforma). Em teste local, a agregação ficou em 0,03 s com N = 5 e 0,05 s com N = 10. Os números acima valem só para estes 4 jobs. O centralizado (`optunaFocalF1`) não foi alterado, para continuar idêntico ao run validado.
 
 ## 3. Pareto
 
@@ -128,7 +128,7 @@ Com um modelo só, todos os pontos federados caem em ~43,6 GB. A "fronteira" Fed
 
 ## 5. Próximos passos sugeridos
 
-- Fixar o número de threads do torch pela cota do cgroup e refazer a medida de agregação. Pode ser um job curto, só com `escalabilidade`.
+- Refazer a medida de agregação com a correção de threads. Pode ser um job curto, só com `escalabilidade`.
 - Repetir pelo menos o FedAvg e o centralizado com outras 2 sementes, ou fazer bootstrap no teste, para ter barras de erro.
 - Testar FedProx e FedNova com 3–5 épocas locais e ~10 rodadas, onde devem fazer diferença e a comunicação cai 3×.
 - Adicionar um modelo menor (YOLOv5s) com o mesmo tracker para popular o Pareto.

@@ -95,6 +95,7 @@ Variáveis opcionais:
 | `RETINA_FL_MU` | 0.01 | μ do FedProx |
 | `RETINA_FL_VAL_EVERY` | 1 | validar a cada N rodadas |
 | `RETINA_FL_ESCALABILIDADE` | `5,10` | valores de N medidos na agregação |
+| `RETINA_TORCH_THREADS` | cota de CPU do pod | threads do torch (o padrão lê o `cpu.max` do cgroup) |
 | `RETINA_CODECARBON` | 1 | 0 desliga o CodeCarbon |
 | `RETINA_PARAMS_JSON` | — | sobrescreve hiperparâmetros, ex.: `{"batch_size": 8}` |
 | `RETINA_MAX_IMAGES`, `RETINA_CROPS_PER_IMAGE` | — | teste rápido com poucos dados |
