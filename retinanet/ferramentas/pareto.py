@@ -30,7 +30,10 @@ from pathlib import Path
 
 # Paleta categorica validada (validate_palette.js, modo claro): ordem fixa.
 CORES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
-MARCADORES = {"fedavg": "o", "fedprox": "s", "fednova": "D", "fedbn": "^", "fedavg+dp": "P"}
+MARCADORES = {
+    "fedavg": "o", "fedprox": "s", "fednova": "D", "fedbn": "^",
+    "fedavg+dp": "P", "fedprox+dp": "X", "fednova+dp": "*", "fedbn+dp": "v",
+}
 TEXTO = "#1f1f1f"
 TEXTO_SECUNDARIO = "#6b6b6b"
 GRADE = "#e6e6e6"
