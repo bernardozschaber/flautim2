@@ -24,6 +24,25 @@ O Optuna propos as mesmas configuracoes na mesma ordem da Flautim 1; o
 vencedor mudou (la foi o trial 1) porque a poda divergiu com a GPU diferente.
 Port considerado validado.
 
+## Mudanças depois do run validado (08/12/2026)
+
+O algoritmo, o espaço de busca e os hiperparâmetros continuam iguais. Mudou
+só o uso de CPU e a medição:
+
+- **CPU:** threads do torch e workers do DataLoader de treino calculados pela
+  cota de CPU do pod (`fl_common.ajustar_cpu`). No run validado, o torch abriu
+  112 threads para uma cota de 6 CPUs e o carregamento rodava todo no processo
+  principal. `RETINA_NUM_WORKERS` (padrão `auto` = CPUs − 2, no máximo 8;
+  `0` volta ao comportamento antigo) e `RETINA_TORCH_THREADS` sobrescrevem.
+  Com workers, cada um tem o seu sorteio de recortes (`semear_worker`).
+- **Tracker de custo** no retreino final. Grava `tracker/epocas.csv` (tempo,
+  VRAM, RAM e energia da GPU por época) e `tracker/resumo.json` (totais,
+  métricas de teste, duração da busca, CodeCarbon), lidos pelo
+  `ferramentas/pareto.py`.
+
+Como os recortes sorteados mudam com os workers, um run novo não repete
+exatamente o tbdataset3.
+
 ## Origem
 
 Port do experimento `retinanet-experimentos/retinanet-optunaFocalF1` (Flautim 1)
