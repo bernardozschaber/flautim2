@@ -8,3 +8,7 @@ pandas
 opencv-python-headless
 optuna>=4.0,<5
 scikit-learn
+# tracker de custo (tracker.py): RAM, energia da GPU e energia total do run
+psutil
+nvidia-ml-py
+codecarbon

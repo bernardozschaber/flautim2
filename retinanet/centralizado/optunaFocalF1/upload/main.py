@@ -39,6 +39,7 @@
 # --------------------------------------------------------------
 import gc
 import json
+import math
 import os
 import platform
 import subprocess
@@ -57,7 +58,8 @@ from torchvision.ops import sigmoid_focal_loss
 import RetinaDataset
 import RetinaExperiment
 import RetinaModel
-from fl_common import CODE_DIR, OUTPUT_DIR, RetinaError, ajustar_cpu, etapa, log, log_erro
+import tracker as trk
+from fl_common import CODE_DIR, OUTPUT_DIR, RetinaError, ajustar_cpu, append_csv, etapa, log, log_erro
 
 NOME_EXPERIMENTO = "retinanet-optunaFocalF1-flautim2"
 
@@ -381,6 +383,10 @@ if __name__ == "__main__":
         )
     log(f"rtn/run > arquivos na pasta do codigo: {sorted(os.listdir(CODE_DIR))}")
     _, NUM_WORKERS = ajustar_cpu(NUM_WORKERS_PEDIDO)
+    PASTA_TRACKER = OUTPUT_DIR / "tracker"
+    PASTA_TRACKER.mkdir(parents=True, exist_ok=True)
+    carbono = trk.CodeCarbon(PASTA_TRACKER)
+    inicio_job = time.time()
     variaveis = {k: v for k, v in sorted(os.environ.items()) if k.startswith("RETINA_")}
     log(f"rtn/run > variaveis RETINA_*: {variaveis or 'nenhuma (padroes)'}")
 
@@ -451,6 +457,7 @@ if __name__ == "__main__":
         f"resultados em {pasta_optuna}"
     )
 
+    inicio_busca = time.time()
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     study = optuna.create_study(
         study_name=NOME_EXPERIMENTO,
@@ -495,6 +502,7 @@ if __name__ == "__main__":
     except Exception as erro:
         log(f"rtn/optuna > importancia nao calculada: {type(erro).__name__}: {erro}")
 
+    duracao_busca = time.time() - inicio_busca
     melhores = {**FIXOS_BUSCA, **study.best_params}
     log(f"rtn/optuna > melhor configuracao (trial {study.best_trial.number}): {json.dumps(melhores)}")
 
@@ -515,6 +523,25 @@ if __name__ == "__main__":
         log_erro("falha ao construir o modelo final", erro)
         raise SystemExit(1)
 
+    # Tracker de custo no retreino final: cada epoca de treino medida
+    # (tempo, VRAM, RAM, energia da GPU) sem mudar o RetinaExperiment.
+    epocas_trk = []
+    treinar_epoca = experiment.training_loop
+
+    def treinar_epoca_medida(loader):
+        with trk.Medidor() as medidor:
+            resultado = treinar_epoca(loader)
+        linha = {"epoca": len(epocas_trk) + 1, "loss": resultado[0], "lotes": len(loader),
+                 **medidor.resultado, "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")}
+        epocas_trk.append(linha)
+        try:
+            append_csv(PASTA_TRACKER / "epocas.csv", linha)
+        except Exception as erro:
+            log(f"tracker > nao consegui gravar epocas.csv ({type(erro).__name__}: {erro})")
+        return resultado
+
+    experiment.training_loop = treinar_epoca_medida
+
     # Como na Flautim 1 (cujo run() engolia a excecao), uma falha no
     # treino nao impede a avaliacao do melhor checkpoint ja salvo; o job
     # so termina com erro no fim.
@@ -525,6 +552,7 @@ if __name__ == "__main__":
     except Exception:
         treino_falhou = True
 
+    metricas = {}
     try:
         metricas = experiment.evaluate_test_set()
         log(f"rtn/run > metricas no conjunto de teste: {metricas}", object="test")
@@ -537,6 +565,53 @@ if __name__ == "__main__":
         )
     except Exception as erro:
         log_erro("falha ao avaliar o conjunto de teste (o treino nao foi afetado)", erro)
+
+    try:
+        def coluna(chave):
+            return [float(e[chave]) for e in epocas_trk if e.get(chave) is not None]
+
+        def soma(chave):
+            v = [x for x in coluna(chave) if math.isfinite(x)]
+            return float(sum(v)) if v else float("nan")
+
+        def pico(chave):
+            v = [x for x in coluna(chave) if math.isfinite(x)]
+            return float(max(v)) if v else float("nan")
+
+        estado = model.state_dict()
+        resumo = {
+            "experimento": NOME_EXPERIMENTO,
+            "modelo": "RetinaNet R50-FPN v2",
+            "estrategia": "centralizado",
+            "n_clientes": 1,
+            "epocas": len(epocas_trk),
+            "parametros_modelo": sum(p.numel() for p in model.parameters()),
+            "tamanho_modelo_mb": trk.bytes_do_estado(estado) / 1e6,
+            "hiperparametros": melhores,
+            "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
+            "comunicacao_total_gb": 0.0,
+            "duracao_busca_optuna_s": duracao_busca,
+            "duracao_total_s": time.time() - inicio_job,
+            "tempo_treino_clientes_total_s": soma("tempo_s"),
+            "tempo_por_epoca_medio_s": soma("tempo_s") / max(1, len(epocas_trk)),
+            "pico_vram_cliente_mib": pico("pico_vram_alocada_mib"),
+            "pico_ram_cliente_mib": pico("pico_ram_mib"),
+            "energia_gpu_clientes_total_wh": soma("energia_gpu_j") / 3600,
+            "fonte_energia_gpu": epocas_trk[-1].get("fonte_energia") if epocas_trk else None,
+            "metricas_teste": metricas,
+            "treino_falhou": treino_falhou,
+            **carbono.parar(),
+        }
+        with open(PASTA_TRACKER / "resumo.json", "w") as arquivo:
+            json.dump(resumo, arquivo, indent=2, default=str)
+        log(
+            f"tracker > retreino: {resumo['epocas']} epocas, {resumo['tempo_por_epoca_medio_s']:.1f}s/epoca, "
+            f"VRAM pico={resumo['pico_vram_cliente_mib']:.0f} MiB, RAM pico={resumo['pico_ram_cliente_mib']:.0f} MiB, "
+            f"energia GPU={resumo['energia_gpu_clientes_total_wh']:.1f} Wh; busca Optuna="
+            f"{duracao_busca / 3600:.1f} h"
+        )
+    except Exception as erro:
+        log_erro("falha ao gravar o resumo do tracker", erro)
 
     if treino_falhou:
         log("rtn/run > execucao finalizada COM ERRO no treino final")
