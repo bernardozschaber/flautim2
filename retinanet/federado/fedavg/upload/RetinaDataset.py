@@ -542,6 +542,27 @@ class RetinaTorchDataset(TorchDataset):
         return self.para_tensor(pedaco), caixas, nome
 
 
+def semear_worker(_indice):
+    """worker_init_fn do DataLoader com num_workers > 0.
+
+    Cada worker nasce de um fork do processo principal e herdaria o
+    mesmo self.rng: todos os workers sorteariam os mesmos recortes e,
+    como o rng do processo principal nunca avanca, a mesma sequencia se
+    repetiria em toda epoca/rodada. info.seed vem do gerador do
+    DataLoader (diferente por worker e por iteracao), entao a sequencia
+    continua reprodutivel com a mesma semente.
+    """
+    info = torch.utils.data.get_worker_info()
+    alvo = info.dataset
+    while not hasattr(alvo, "rng") and hasattr(alvo, "dataset"):
+        alvo = alvo.dataset  # Subset
+    if hasattr(alvo, "rng"):
+        alvo.rng = np.random.default_rng(info.seed)
+    # o torch ja usa 1 thread no worker; o OpenCV nao, e N workers x N
+    # threads do OpenCV estourariam a cota de CPU do pod.
+    cv2.setNumThreads(1)
+
+
 def juntar_lote(lote):
     """Os ladrilhos tem lado fixo, mas o numero de caixas varia."""
     imagens, caixas, nomes = zip(*lote)
@@ -745,6 +766,7 @@ class RetinaDataset:
             num_workers=self.num_workers,
             pin_memory=torch.cuda.is_available(),
             collate_fn=juntar_lote,
+            worker_init_fn=semear_worker if self.num_workers > 0 else None,
         )
 
     def train(self):
