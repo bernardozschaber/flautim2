@@ -7,6 +7,7 @@ pasta de saida (`context.filesystem.output_path`) vinham da biblioteca
 """
 import contextlib
 import csv
+import math
 import os
 import time
 import traceback
@@ -103,3 +104,58 @@ def etapa(nome, object=""):
         log_erro(f"FALHOU na etapa '{nome}' apos {time.time() - t0:.1f}s", ex)
         raise
     log(f"OK: {nome}", details=f"{time.time() - t0:.1f}s", object=object)
+
+
+# ##################################################################
+# CPU DO POD
+# ##################################################################
+def cpus_disponiveis():
+    """CPUs que o processo pode usar de fato: cota do cgroup e afinidade.
+
+    os.cpu_count() devolve os nucleos do no inteiro (224 na plataforma),
+    mas o pod tem cota de CPU (6 nos primeiros jobs). Com 112 threads o
+    kernel pausa o processo na maior parte de cada janela: a agregacao
+    federada, que leva 0,05 s, passou a levar 15-110 s.
+    """
+    limites = []
+    if hasattr(os, "sched_getaffinity"):
+        limites.append(len(os.sched_getaffinity(0)))
+    try:  # cgroup v2: "<cota> <periodo>" ou "max <periodo>"
+        cota, periodo = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        if cota != "max":
+            limites.append(math.ceil(int(cota) / int(periodo)))
+    except Exception:
+        try:  # cgroup v1
+            cota = int(Path("/sys/fs/cgroup/cpu/cpu.cfs_quota_us").read_text())
+            periodo = int(Path("/sys/fs/cgroup/cpu/cpu.cfs_period_us").read_text())
+            if cota > 0:
+                limites.append(math.ceil(cota / periodo))
+        except Exception:
+            pass
+    return max(1, min(limites)) if limites else (os.cpu_count() or 1)
+
+
+def ajustar_cpu(workers_pedido="auto"):
+    """Threads do torch e workers do DataLoader a partir da cota de CPU.
+
+    RETINA_TORCH_THREADS sobrescreve as threads. workers_pedido "auto":
+    CPUs da cota - 2 (sobra para o processo principal), no maximo 8.
+    Devolve (threads, workers).
+    """
+    cpus = cpus_disponiveis()
+    antes = torch.get_num_threads()
+    pedido = os.environ.get("RETINA_TORCH_THREADS", "").strip()
+    threads = int(pedido) if pedido else cpus
+    torch.set_num_threads(threads)
+    try:
+        torch.set_num_interop_threads(threads)
+    except RuntimeError:
+        pass  # so pode ser definido antes de qualquer trabalho paralelo
+    log(f"rtn/run > threads do torch: {antes} -> {torch.get_num_threads()}"
+        + (" (RETINA_TORCH_THREADS)" if pedido else f" (cota de CPU do pod: {cpus})"))
+
+    automatico = str(workers_pedido).strip().lower() in ("", "auto")
+    workers = min(8, max(0, cpus - 2)) if automatico else max(0, int(workers_pedido))
+    log(f"rtn/run > workers do DataLoader de treino: {workers}"
+        + (" (auto: CPUs da cota - 2, max 8)" if automatico else " (RETINA_NUM_WORKERS)"))
+    return threads, workers
