@@ -57,7 +57,7 @@ from torchvision.ops import sigmoid_focal_loss
 import RetinaDataset
 import RetinaExperiment
 import RetinaModel
-from fl_common import CODE_DIR, OUTPUT_DIR, RetinaError, etapa, log, log_erro
+from fl_common import CODE_DIR, OUTPUT_DIR, RetinaError, ajustar_cpu, etapa, log, log_erro
 
 NOME_EXPERIMENTO = "retinanet-optunaFocalF1-flautim2"
 
@@ -80,7 +80,9 @@ CROPS_PER_IMAGE = int(os.getenv("RETINA_CROPS_PER_IMAGE", "8"))
 TARGET_BOX = float(os.getenv("RETINA_TARGET_BOX", "40"))
 SCALE = os.getenv("RETINA_SCALE")
 SCALE = float(SCALE) if SCALE else None
-NUM_WORKERS = int(os.getenv("RETINA_NUM_WORKERS", "0"))
+# "auto": CPUs da cota do pod - 2, no maximo 8 (ver fl_common.ajustar_cpu).
+NUM_WORKERS_PEDIDO = os.getenv("RETINA_NUM_WORKERS", "auto")
+NUM_WORKERS = 0
 SCORE_THRESHOLD = float(os.getenv("RETINA_SCORE_THRESHOLD", "0.5"))
 EVAL_IOU = float(os.getenv("RETINA_EVAL_IOU", "0.1"))
 MAX_IMAGES = os.getenv("RETINA_MAX_IMAGES")
@@ -378,6 +380,7 @@ if __name__ == "__main__":
             f"VRAM livre={livre / 1024**3:.1f}/{total / 1024**3:.1f} GiB"
         )
     log(f"rtn/run > arquivos na pasta do codigo: {sorted(os.listdir(CODE_DIR))}")
+    _, NUM_WORKERS = ajustar_cpu(NUM_WORKERS_PEDIDO)
     variaveis = {k: v for k, v in sorted(os.environ.items()) if k.startswith("RETINA_")}
     log(f"rtn/run > variaveis RETINA_*: {variaveis or 'nenhuma (padroes)'}")
 
