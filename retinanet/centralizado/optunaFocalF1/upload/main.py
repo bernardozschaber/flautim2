@@ -449,6 +449,10 @@ if __name__ == "__main__":
     except Exception as erro:
         log_erro("falha inesperada ao construir o dataset", erro)
         raise SystemExit(1)
+    # garante que os workers nao travam (ver RetinaDataset.testar_workers)
+    dataset.num_workers = RetinaDataset.testar_workers(
+        dataset.particao_treino, dataset.num_workers, dataset.batch_size
+    )
 
     pasta_optuna = str(OUTPUT_DIR / "optuna")
     log(
