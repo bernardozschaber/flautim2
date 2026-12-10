@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import time
 
 import cv2
 import numpy as np
@@ -11,6 +12,19 @@ from torch.utils.data import Dataset as TorchDataset
 # Log e diagnostico ficam no fl_common.py (padrao do modelo do Pedro).
 # Reexportados aqui para "RetinaDataset.log" continuar valendo.
 from fl_common import RetinaError, etapa, log, log_erro  # noqa: F401
+
+# O OpenCV do pip no Linux usa um pool de pthreads proprio. Se o processo
+# principal usa esse pool (o resize do cache de imagens usa) e depois o
+# DataLoader faz fork dos workers, o filho herda o pool "fantasma" (as
+# threads nao existem no filho) e a primeira chamada paralela ou
+# setNumThreads fica esperando para sempre. Foi o que travou os jobs de
+# 09/12 no primeiro lote. Com 0 threads o OpenCV nunca cria o pool, e o
+# paralelismo vem dos workers do DataLoader.
+cv2.setNumThreads(0)
+
+# Tempo maximo (s) para um worker entregar um lote; sem isso um worker
+# travado deixa o job parado indefinidamente sem nenhum erro no log.
+TIMEOUT_WORKER = int(os.getenv("RETINA_TIMEOUT_WORKER", "600"))
 
 
 # ##################################################################
@@ -558,9 +572,43 @@ def semear_worker(_indice):
         alvo = alvo.dataset  # Subset
     if hasattr(alvo, "rng"):
         alvo.rng = np.random.default_rng(info.seed)
-    # o torch ja usa 1 thread no worker; o OpenCV nao, e N workers x N
-    # threads do OpenCV estourariam a cota de CPU do pod.
-    cv2.setNumThreads(1)
+    # Nada de cv2.setNumThreads aqui: no filho de um fork isso trava (ver
+    # o topo do arquivo). O OpenCV ja esta com 0 threads desde o import.
+
+
+def testar_workers(particao, num_workers, batch_size, timeout=120):
+    """Busca um lote com num_workers > 0 antes do treino de verdade.
+
+    Se os workers travarem ou morrerem, devolve 0 (tudo no processo
+    principal) em vez de deixar o job parado. Os workers tem rng proprio,
+    entao o teste nao altera a sequencia de recortes do treino.
+    """
+    if num_workers <= 0:
+        return 0
+    inicio = time.time()
+    try:
+        carregador = DataLoader(
+            particao,
+            batch_size=batch_size,
+            shuffle=False,
+            num_workers=num_workers,
+            collate_fn=juntar_lote,
+            worker_init_fn=semear_worker,
+            timeout=timeout,
+        )
+        imagens, _, _ = next(iter(carregador))
+        del carregador
+        log(
+            f"rtn/dados > teste dos workers do DataLoader: ok ({num_workers} workers, "
+            f"lote {tuple(imagens.shape)} em {time.time() - inicio:.1f}s)"
+        )
+        return num_workers
+    except Exception as erro:  # noqa: BLE001
+        log(
+            f"rtn/dados > AVISO: workers do DataLoader falharam no teste "
+            f"({type(erro).__name__}: {erro}); seguindo com num_workers=0"
+        )
+        return 0
 
 
 def juntar_lote(lote):
@@ -767,6 +815,7 @@ class RetinaDataset:
             pin_memory=torch.cuda.is_available(),
             collate_fn=juntar_lote,
             worker_init_fn=semear_worker if self.num_workers > 0 else None,
+            timeout=TIMEOUT_WORKER if self.num_workers > 0 else 0,
         )
 
     def train(self):

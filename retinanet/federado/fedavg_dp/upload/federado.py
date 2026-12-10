@@ -257,6 +257,7 @@ class Cliente:
             collate_fn=RetinaDataset.juntar_lote,
             generator=gerador,
             worker_init_fn=RetinaDataset.semear_worker if NUM_WORKERS > 0 else None,
+            timeout=RetinaDataset.TIMEOUT_WORKER if NUM_WORKERS > 0 else 0,
         )
 
 
@@ -376,6 +377,10 @@ class Federado:
             self.clientes.append(Cliente(i, nomes, dataset, comuns))
         if not self.clientes:
             raise RetinaError("nenhum cliente com imagens de treino")
+        global NUM_WORKERS
+        NUM_WORKERS = RetinaDataset.testar_workers(
+            self.clientes[0].treino, NUM_WORKERS, dataset.batch_size
+        )
         if dp.ATIVO:
             lote = int(PARAMS["batch_size"])
             for cliente in self.clientes:
