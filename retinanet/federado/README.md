@@ -143,10 +143,37 @@ Variáveis opcionais:
 | `RETINA_FL_VAL_EVERY` | 1 | validar a cada N rodadas |
 | `RETINA_FL_ESCALABILIDADE` | `5,10` | valores de N medidos na agregação |
 | `RETINA_NUM_WORKERS` | `auto` | processos que preparam os recortes de treino; `auto` = CPUs da cota − 2, no máximo 8 (`0` = tudo no processo principal, como nos primeiros jobs) |
+| `RETINA_TIMEOUT_WORKER` | 600 | segundos que um worker pode levar para entregar um lote antes de o job dar erro (em vez de ficar parado) |
 | `RETINA_TORCH_THREADS` | cota de CPU do pod | threads do torch (o padrão lê o `cpu.max` do cgroup) |
 | `RETINA_CODECARBON` | 1 | 0 desliga o CodeCarbon |
 | `RETINA_PARAMS_JSON` | — | sobrescreve hiperparâmetros, ex.: `{"batch_size": 8}` |
 | `RETINA_MAX_IMAGES`, `RETINA_CROPS_PER_IMAGE` | — | teste rápido com poucos dados |
+
+### Incidente de 09/12/2026: jobs parados no primeiro lote
+
+Os jobs com DP (e os outros submetidos com o mesmo código) ficaram horas
+parados em `inicio da epoca 1/240; lotes=6`, sem erro. A linha
+`primeiro lote` nunca apareceu, então o travamento foi no DataLoader, antes
+do modelo. A causa foi o OpenCV: no Linux ele usa um pool de threads
+próprio, o processo principal usa esse pool ao carregar as imagens, e os
+workers do DataLoader (criados por fork) herdam um pool sem threads. O
+`cv2.setNumThreads(1)` de cada worker (ou a primeira operação paralela do
+OpenCV nele) fica esperando por threads que não existem.
+No Mac o OpenCV usa outro mecanismo (GCD) e os workers nascem por spawn,
+por isso o teste local não pegou.
+
+Correção (`RetinaDataset.py`):
+
+- `cv2.setNumThreads(0)` no import, então o pool nunca é criado, e nada de
+  `setNumThreads` dentro dos workers;
+- antes do treino, `testar_workers` busca um lote com os workers (limite de
+  120 s). Se falhar, o log mostra um AVISO e o job segue com
+  `num_workers=0`;
+- `timeout` no DataLoader (`RETINA_TIMEOUT_WORKER`, 600 s): um worker
+  travado vira erro no log, não um job parado.
+
+Os logs e outputs desses runs estão em `*_dp/logs/travado-2026-12-09/` e
+`*_dp/outputs/travado-2026-12-09/`.
 
 Teste local (CPU, ~1 min por estratégia), feito antes de subir:
 `RETINA_MAX_IMAGES=30 RETINA_CROPS_PER_IMAGE=1 RETINA_FL_RODADAS=2`.
