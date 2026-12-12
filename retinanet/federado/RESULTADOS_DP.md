@@ -7,7 +7,8 @@ Quatro jobs, um por estratégia (`fedavg_dp`, `fedprox_dp`, `fednova_dp`,
 - DP-SGD com Opacus, ε = 8 e δ = 10⁻³ por cliente, corte C = 1;
 - lote de 4 imagens, treinando só as cabeças (4,85 M parâmetros).
 
-Logs em `*_dp/logs/` e saídas em `*_dp/outputs/`.
+Logs em `*_dp/logs/v1-2026-12-10/` e saídas em `*_dp/outputs/v1-2026-12-10/`.
+Esta é a **configuração v1**; a v2 está descrita no README.
 
 ## Resumo
 
@@ -87,7 +88,12 @@ das threads, a agregação caiu para milissegundos.
   - Se o `stop()` falhar, os totais vêm do que a CodeCarbon acumulou nas
     medições periódicas, marcados com `codecarbon_parcial: true`.
 
-## Próximo passo sugerido para a DP (não implementado)
+## Próximo passo (implementado em 12/12 como configuração v2)
+
+O controle sem ruído virou a pasta `fedavg_dp_controle/`. Os itens 2 e 3
+viraram o padrão das pastas `*_dp`: lote = cliente inteiro, 4 épocas locais,
+sem momentum, lr 0,05 e escopo `ultimas`. Os detalhes estão no README, seção
+"Configuração v1 e v2". A lista original:
 
 Ordem do mais barato para o mais caro:
 

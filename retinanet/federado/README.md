@@ -6,7 +6,8 @@ tbdataset3, F1 de teste 0,8629).
 
 ```
 fedavg/     fedprox/     fednova/     fedbn/       sem DP
-fedavg_dp/  fedprox_dp/  fednova_dp/  fedbn_dp/    com DP (Opacus)
+fedavg_dp/  fedprox_dp/  fednova_dp/  fedbn_dp/    com DP (Opacus), configuração v2
+fedavg_dp_controle/                              controle: a mesma DP sem ruído (σ = 0)
   upload/    o que sobe na plataforma (código + Dataset/, fora do git)
   logs/      log do job (copiar da plataforma)
   outputs/   saídas do job (baixar da plataforma)
@@ -57,10 +58,9 @@ Cada cliente treina com DP-SGD (`dp.py`). O gradiente de cada amostra é
 cortado na norma C e o lote recebe ruído gaussiano. O servidor só vê modelos
 já privatizados, então a garantia não depende de confiar nele.
 
-- **Unidade de privacidade: a imagem.** São usados 1 recorte por imagem por
-  época e 8 épocas locais, o mesmo número de passos dos outros experimentos.
-  Com 8 recortes por época, a garantia valeria por recorte e seria cerca de
-  8× pior para a imagem.
+- **Unidade de privacidade: a imagem.** É usado 1 recorte por imagem por
+  época. Com 8 recortes por época, a garantia valeria por recorte e seria
+  cerca de 8× pior para a imagem.
 - **Orçamento:** ε = 8 por cliente ao fim das 30 rodadas, com δ = 10⁻³.
   O ruído σ de cada cliente é calculado no início, pela contabilidade RDP do
   Opacus. Os lotes são montados por embaralhamento e o ε segue a análise com
@@ -68,9 +68,8 @@ já privatizados, então a garantia não depende de confiar nele.
 - **Modelo:**
   - O BatchNorm vira FrozenBatchNorm2d, com as estatísticas do COCO fixas.
     O BN mistura amostras do lote e vazaria dados.
-  - Por padrão só as duas cabeças treinam (4,8 M parâmetros). O backbone e o
-    FPN ficam congelados e, por isso, não trafegam: o envio cai de 145,6 MB
-    para 19,4 MB.
+  - Só treina o escopo de `RETINA_DP_TREINAVEL`. O que fica congelado não
+    trafega.
   - Sem AMP.
 - **Por estratégia:**
 
@@ -83,9 +82,30 @@ já privatizados, então a garantia não depende de confiar nele.
 
 - **Ganchos no tracker:** `dp_sigma` e `dp_epsilon` em `clientes.csv`, por
   rodada. O ε final de cada cliente vai para `resumo.json`.
-- **Atenção:** com lotes de 4 imagens e ~20–35 imagens por cliente, o ruído
-  necessário é alto (σ ≈ 3–4). Espere uma queda forte de desempenho. Este
-  primeiro run serve para calibrar.
+
+### Configuração v1 (runs de 10/12) e v2 (atual)
+
+| | v1 | v2 (padrão das pastas `*_dp`) |
+|---|---|---|
+| Lote | 4 imagens (taxa de amostragem 0,11–0,21) | o cliente inteiro (taxa 1), em micro-lotes de 8 só por memória |
+| Épocas locais | 8 (1200–2160 passos por cliente) | 4 (120 passos por cliente) |
+| Treinável | as duas cabeças (4,85 M parâmetros, 19,4 MB por envio) | só `cls_logits`, `bbox_reg` e as GroupNorm das cabeças (`ultimas`) |
+| Otimizador | lr 1,9·10⁻³, momentum 0,95 (do Optuna sem DP) | lr 0,05, sem momentum |
+| σ para ε = 8 | 2,9–3,9 | 5,7 |
+| Ruído por coordenada e passo (σ·C/B) | 0,7–1,0 | 0,16–0,30 |
+| Resultado | não aprendeu (`RESULTADOS_DP.md`) | a rodar |
+
+A v1 não aprendeu porque o ruído era ~2000× maior que o sinal em cada passo.
+A v2 reduz isso, mas **não o elimina**: num passo, a relação ruído/sinal no
+melhor caso é ≈ 3,7·√d / (B·ε), com d parâmetros treináveis, B imagens por
+lote e δ = 10⁻³. Com d ≈ 128 mil, B ≈ 30 e ε = 8, isso dá ≈ 5. Com 19–35
+imagens por cliente, ε = 8 é pouco para este modelo. A pasta de controle
+mostra quanto a v2 aprende sem ruído (o teto). `RETINA_DP_EPSILON=32` ou
+`64` mostra como o desempenho cresce com o orçamento.
+
+`fedavg_dp_controle/` é o `fedavg_dp` com `RETINA_DP_RUIDO=0`. Mantém o corte
+por amostra, o BatchNorm congelado e o mesmo escopo, mas sem ruído e sem
+garantia de privacidade (ε = ∞).
 
 | Variável | Padrão | Para quê |
 |---|---|---|
@@ -94,7 +114,9 @@ já privatizados, então a garantia não depende de confiar nele.
 | `RETINA_DP_DELTA` | 1e-3 | δ |
 | `RETINA_DP_CLIP` | 1.0 | norma máxima do gradiente de cada amostra (C) |
 | `RETINA_DP_RUIDO` | — | fixa σ em vez de calculá-lo pelo ε (`0` = sem ruído, para isolar o efeito do corte e do congelamento) |
-| `RETINA_DP_TREINAVEL` | `cabecas` | `fpn_cabecas` ou `tudo` treinam mais camadas (mais ruído no total) |
+| `RETINA_DP_TREINAVEL` | `ultimas` nas pastas `*_dp` (`cabecas` no código) | `ultimas`, `cabecas`, `fpn_cabecas` ou `tudo`; mais parâmetros, mais ruído no total |
+| `RETINA_DP_LOTE` | `cliente` nas pastas `*_dp` (vazio no código = `batch_size`) | lote lógico do DP-SGD: `cliente` (todas as imagens do cliente), ou um número |
+| `RETINA_DP_MICROLOTE` | 8 | imagens por forward/backward dentro do lote lógico; só muda a memória, não o resultado |
 
 ## Tracker de custo (todos os experimentos)
 
