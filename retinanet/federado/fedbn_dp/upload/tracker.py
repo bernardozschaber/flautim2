@@ -257,6 +257,7 @@ class Medidor:
 class CodeCarbon:
     def __init__(self, pasta):
         self.tracker = None
+        self._t0 = time.time()
         if os.getenv("RETINA_CODECARBON", "1") == "0":
             log("tracker > CodeCarbon desligado (RETINA_CODECARBON=0)")
             return
@@ -278,9 +279,25 @@ class CodeCarbon:
     def parar(self):
         if self.tracker is None:
             return {}
+        import logging
+
+        # O stop() da CodeCarbon (3.3.x) tem @suppress(Exception): se algo
+        # falha la dentro ele so registra um WARNING e devolve None, sem
+        # final_emissions_data. Com log_level="error" esse aviso sumia;
+        # aqui ele aparece no log para sabermos o motivo.
+        registro = logging.getLogger("codecarbon")
+        nivel = registro.level
+        registro.setLevel(logging.WARNING)
+        emissoes = None
         try:
             emissoes = self.tracker.stop()
-            dados = self.tracker.final_emissions_data
+        except Exception as erro:  # noqa: BLE001
+            log(f"tracker > CodeCarbon: erro no stop ({type(erro).__name__}: {erro})")
+        finally:
+            registro.setLevel(nivel)
+
+        dados = getattr(self.tracker, "final_emissions_data", None)
+        if dados is not None:
             return {
                 "codecarbon_energia_total_kwh": float(dados.energy_consumed),
                 "codecarbon_energia_cpu_kwh": float(dados.cpu_energy),
@@ -289,7 +306,27 @@ class CodeCarbon:
                 "codecarbon_emissoes_kgco2eq": float(emissoes or 0.0),
                 "codecarbon_duracao_s": float(dados.duration),
             }
-        except Exception as erro:
+
+        # Plano B: os totais que a CodeCarbon acumula a cada medicao
+        # periodica (15 s). Perde no maximo o ultimo intervalo.
+        try:
+            t = self.tracker
+            resumo = {
+                "codecarbon_energia_total_kwh": float(t._total_energy.kWh),
+                "codecarbon_energia_cpu_kwh": float(t._total_cpu_energy.kWh),
+                "codecarbon_energia_gpu_kwh": float(t._total_gpu_energy.kWh),
+                "codecarbon_energia_ram_kwh": float(t._total_ram_energy.kWh),
+                "codecarbon_duracao_s": float(time.time() - self._t0),
+                "codecarbon_parcial": True,
+            }
+            if getattr(t, "_total_emissions", 0.0):
+                resumo["codecarbon_emissoes_kgco2eq"] = float(t._total_emissions)
+            log(
+                "tracker > CodeCarbon nao fechou o run (ver o aviso acima); usando os "
+                f"totais acumulados: {resumo['codecarbon_energia_total_kwh']:.3f} kWh"
+            )
+            return resumo
+        except Exception as erro:  # noqa: BLE001
             log(f"tracker > CodeCarbon falhou ao parar ({type(erro).__name__}: {erro})")
             return {}
 
@@ -413,7 +450,7 @@ class Rastreador:
         if "codecarbon_energia_total_kwh" in resumo:
             linhas.append(("CodeCarbon (run inteiro)",
                            f"{resumo['codecarbon_energia_total_kwh']:.3f} kWh, "
-                           f"{resumo['codecarbon_emissoes_kgco2eq']:.3f} kgCO2eq"))
+                           f"{resumo.get('codecarbon_emissoes_kgco2eq', float('nan')):.3f} kgCO2eq"))
         for nome, valor in linhas:
             log(f"tracker > | {nome} | {valor} |")
         return resumo
