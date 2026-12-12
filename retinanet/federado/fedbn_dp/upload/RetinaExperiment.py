@@ -127,6 +127,11 @@ class RetinaExperiment:
         # de cada lote (FedProx) e passos do otimizador dados (FedNova).
         self.perda_extra = None
         self.passos_otimizador = 0
+        # DP (dp.py): lote logico maior que a GPU aguenta de uma vez. O lote
+        # vira pedacos de `microlote` imagens, cada um com forward/backward,
+        # e o otimizador da um passo so; o Opacus junta os gradientes por
+        # amostra de todos os pedacos. 0 = desligado.
+        self.microlote = 0
         log("rtn/exp > experimento centralizado criado")
         log(f"rtn/exp > dispositivo selecionado: {self.device}")
         if self.device.type == "cuda":
@@ -167,6 +172,26 @@ class RetinaExperiment:
                 }
             )
         return imagens, alvos
+
+    def _backward_em_pedacos(self, imagens, alvos):
+        """Forward/backward do lote em pedacos de self.microlote imagens.
+
+        A perda de cada pedaco e a media das suas imagens; o Opacus
+        (loss_reduction="mean") desfaz essa media no gradiente por
+        amostra, entao o tamanho do pedaco nao muda o resultado. Devolve
+        as perdas medias do lote inteiro, so para o log.
+        """
+        total = len(imagens)
+        perdas, loss = {}, torch.zeros((), device=self.device)
+        for i in range(0, total, self.microlote):
+            pedaco_perdas = self.model(imagens[i:i + self.microlote], alvos[i:i + self.microlote])
+            pedaco_loss = sum(pedaco_perdas.values())
+            pedaco_loss.backward()
+            peso = len(imagens[i:i + self.microlote]) / total
+            loss = loss + pedaco_loss.detach() * peso
+            for chave, valor in pedaco_perdas.items():
+                perdas[chave] = perdas.get(chave, 0.0) + valor.detach() * peso
+        return perdas, loss
 
     def _criar_scheduler(self, lotes_por_epoca):
         passos_totais = max(1, self.total_epochs * lotes_por_epoca)
@@ -210,27 +235,38 @@ class RetinaExperiment:
 
             imagens, alvos = self.preparar_lote(images, targets)
             self.optimizer.zero_grad(set_to_none=True)
-            with torch.autocast(device_type=self.device.type, enabled=self.amp):
-                perdas = self.model(imagens, alvos)
-                loss = sum(perdas.values())
-            if self.perda_extra is not None:
-                # fora do autocast: o termo e calculado em fp32
-                loss = loss + self.perda_extra()
-
-            if not torch.isfinite(loss):
-                # Com AMP o detector as vezes estoura num lote; pular e
-                # melhor do que contaminar os pesos ou abortar o run.
-                lotes_nao_finitos += 1
+            if self.microlote > 0 and len(imagens) > self.microlote:
+                # So com DP (sem AMP, sem perda_extra, sem corte global).
+                perdas, loss = self._backward_em_pedacos(imagens, alvos)
+                if not torch.isfinite(loss):
+                    lotes_nao_finitos += 1
+                    self.optimizer.zero_grad(set_to_none=True)
+                    self.scheduler.step()
+                    continue
+                self.optimizer.step()
                 self.scheduler.step()
-                continue
+            else:
+                with torch.autocast(device_type=self.device.type, enabled=self.amp):
+                    perdas = self.model(imagens, alvos)
+                    loss = sum(perdas.values())
+                if self.perda_extra is not None:
+                    # fora do autocast: o termo e calculado em fp32
+                    loss = loss + self.perda_extra()
 
-            self.scaler.scale(loss).backward()
-            self.scaler.unscale_(self.optimizer)
-            if self.grad_clip > 0:  # 0 = sem corte global (DP corta por amostra)
-                torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.grad_clip)
-            self.scaler.step(self.optimizer)
-            self.scaler.update()
-            self.scheduler.step()
+                if not torch.isfinite(loss):
+                    # Com AMP o detector as vezes estoura num lote; pular e
+                    # melhor do que contaminar os pesos ou abortar o run.
+                    lotes_nao_finitos += 1
+                    self.scheduler.step()
+                    continue
+
+                self.scaler.scale(loss).backward()
+                self.scaler.unscale_(self.optimizer)
+                if self.grad_clip > 0:  # 0 = sem corte global (DP corta por amostra)
+                    torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.grad_clip)
+                self.scaler.step(self.optimizer)
+                self.scaler.update()
+                self.scheduler.step()
             self.passos_otimizador += 1
 
             soma_loss += float(loss.detach())

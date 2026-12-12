@@ -52,12 +52,24 @@ DELTA = float(os.getenv("RETINA_DP_DELTA", "1e-3"))
 CORTE = float(os.getenv("RETINA_DP_CLIP", "1.0"))
 RUIDO = os.getenv("RETINA_DP_RUIDO", "").strip()  # sobrescreve o calculo pelo epsilon
 TREINAVEL = os.getenv("RETINA_DP_TREINAVEL", "cabecas").strip().lower()
+# Lote logico do DP-SGD: "" = batch_size dos hiperparametros; "cliente" =
+# todas as imagens do cliente num passo (taxa de amostragem 1); ou um numero.
+LOTE = os.getenv("RETINA_DP_LOTE", "").strip().lower()
+# Imagens por forward/backward quando o lote logico e maior (so memoria;
+# nao muda o resultado nem a privacidade).
+MICROLOTE = int(os.getenv("RETINA_DP_MICROLOTE", "8"))
 
 ESCOPOS = {
     # prefixos (dentro de RetinaModel) que continuam treinaveis
     "cabecas": ("detector.head.",),
     "fpn_cabecas": ("detector.head.", "detector.backbone.fpn."),
     "tudo": ("detector.",),
+    # so as camadas finais das duas cabecas (+ as GroupNorm das cabecas,
+    # para o FedBN ainda ter o que manter local): ~128 mil parametros
+    "ultimas": (
+        "detector.head.classification_head.cls_logits.",
+        "detector.head.regression_head.bbox_reg.",
+    ),
 }
 
 
@@ -68,8 +80,28 @@ def config():
         "corte_norma": CORTE,
         "ruido_fixo": float(RUIDO) if RUIDO else None,
         "treinavel": TREINAVEL,
+        "lote": LOTE or "batch_size",
+        "microlote": MICROLOTE,
         "unidade": "imagem",
     }
+
+
+def sufixo(sep):
+    """Rotulo do run no tracker/Pareto: +dp, ou +dp-sem-ruido no controle."""
+    if not ATIVO:
+        return ""
+    if RUIDO and float(RUIDO) == 0.0:
+        return f"{sep}dp-sem-ruido"
+    return f"{sep}dp"
+
+
+def lote_cliente(n_amostras, padrao):
+    """Lote logico do cliente conforme RETINA_DP_LOTE."""
+    if not LOTE:
+        return int(padrao)
+    if LOTE == "cliente":
+        return int(n_amostras)
+    return min(int(LOTE), int(n_amostras))
 
 
 def congelar_batchnorm(modulo):
@@ -101,6 +133,12 @@ def preparar_modelo(model):
         if isinstance(modulo, nn.ReLU):
             modulo.inplace = False
     prefixos = ESCOPOS[TREINAVEL]
+    if TREINAVEL == "ultimas":
+        normas = {
+            f"{nome}." for nome, m in model.named_modules()
+            if isinstance(m, nn.GroupNorm) and nome.startswith("detector.head.")
+        }
+        prefixos = prefixos + tuple(sorted(normas))
     treinaveis = []
     for nome, p in model.named_parameters():
         p.requires_grad_(nome.startswith(prefixos))
@@ -164,6 +202,7 @@ class Contador:
         self.taxa = min(1.0, self.lote / max(1, self.n_amostras))
         self.passos_totais = int(passos_totais)
         self.contador = RDPAccountant()
+        self.passos_dados = 0
         if RUIDO:
             self.sigma = float(RUIDO)
         else:
@@ -179,10 +218,28 @@ class Contador:
             base, noise_multiplier=self.sigma, max_grad_norm=CORTE,
             expected_batch_size=self.lote, loss_reduction="mean",
         )
-        opt.attach_step_hook(self.contador.get_optimizer_hook_fn(sample_rate=self.taxa))
+
+        # Com micro-lotes o Opacus divide por lote x (backwards acumulados)
+        # e multiplica a taxa de amostragem pelo mesmo numero, como se cada
+        # backward fosse um lote inteiro. Aqui um passo = um lote logico:
+        # divide so pelo lote e contabiliza com a taxa do lote logico.
+        def escalar():
+            for p in opt.params:
+                p.grad /= opt.expected_batch_size
+
+        opt.scale_grad = escalar
+
+        def contabilizar(otimizador):
+            if self.sigma > 0:
+                self.contador.step(noise_multiplier=self.sigma, sample_rate=self.taxa)
+            self.passos_dados += 1
+
+        opt.attach_step_hook(contabilizar)
         return opt
 
     def epsilon(self):
+        if self.sigma == 0 and getattr(self, "passos_dados", 0):
+            return math.inf  # controle sem ruido: nenhuma garantia
         if not self.contador.history:
             return 0.0
         return float(self.contador.get_epsilon(DELTA))

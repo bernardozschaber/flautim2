@@ -243,6 +243,7 @@ class Cliente:
         self.validacao = RetinaDataset.RetinaTorchDataset(nomes["validation"], **comuns)
         self.teste = RetinaDataset.RetinaTorchDataset(nomes["test"], **comuns)
         self.dataset = dataset
+        self.lote = dataset.batch_size  # com DP: dp.lote_cliente
         self.estado_bn = None  # FedBN
 
     def dataloader(self, rodada):
@@ -250,7 +251,7 @@ class Cliente:
         gerador.manual_seed(SEED * 1000 + rodada * 100 + self.indice)
         return DataLoader(
             self.treino,
-            batch_size=self.dataset.batch_size,
+            batch_size=self.lote,
             shuffle=True,
             num_workers=NUM_WORKERS,
             pin_memory=torch.cuda.is_available(),
@@ -328,6 +329,7 @@ class Federado:
             treinaveis = set(dp.preparar_modelo(self.model))
             self.exp.amp = False  # gradiente por amostra em fp32
             self.exp.grad_clip = 0.0  # o corte passa a ser por amostra
+            self.exp.microlote = dp.MICROLOTE
             self.modelo_dp = dp.embrulhar(self.model)
 
         self.estado_global = copiar_estado(self.model)
@@ -382,12 +384,14 @@ class Federado:
             self.clientes[0].treino, NUM_WORKERS, dataset.batch_size
         )
         if dp.ATIVO:
-            lote = int(PARAMS["batch_size"])
             for cliente in self.clientes:
                 n = len(cliente.treino)
+                lote = dp.lote_cliente(n, PARAMS["batch_size"])
+                cliente.lote = lote
                 cliente.dp = dp.Contador(n, lote, dp.passos_totais(n, lote, RODADAS, EPOCAS_LOCAIS))
                 log(
-                    f"fl/dp > cliente {cliente.indice}: {n} amostras, taxa de amostragem="
+                    f"fl/dp > cliente {cliente.indice}: {n} amostras, lote={lote} "
+                    f"(micro-lotes de {dp.MICROLOTE}), taxa de amostragem="
                     f"{cliente.dp.taxa:.3f}, {cliente.dp.passos_totais} passos, sigma="
                     f"{cliente.dp.sigma:.3f}, corte C={dp.CORTE}, alvo "
                     + (f"epsilon={dp.EPSILON} (delta={dp.DELTA})" if not dp.RUIDO else "sigma fixo")
@@ -407,9 +411,9 @@ class Federado:
 
         self.rastreador = trk.Rastreador(
             {
-                "experimento": f"retinanet-federado-{estrategia}" + ("-dp" if dp.ATIVO else ""),
+                "experimento": f"retinanet-federado-{estrategia}" + dp.sufixo("-"),
                 "modelo": "RetinaNet R50-FPN v2",
-                "estrategia": estrategia + ("+dp" if dp.ATIVO else ""),
+                "estrategia": estrategia + dp.sufixo("+"),
                 "dp": dp.config() if dp.ATIVO else None,
                 "n_clientes": len(self.clientes),
                 "particao": PARTICAO,
