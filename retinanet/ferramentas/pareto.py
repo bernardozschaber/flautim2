@@ -32,7 +32,7 @@ from pathlib import Path
 CORES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 MARCADORES = {
     "fedavg": "o", "fedprox": "s", "fednova": "D", "fedbn": "^",
-    "fedavg+dp": "P", "fedprox+dp": "X", "fednova+dp": "*", "fedbn+dp": "v",
+    "fedavg+dp": "P", "fedprox+dp": "X", "fednova+dp": "*", "fedbn+dp": "v", "fedavg+dp-sem-ruido": "p",
 }
 TEXTO = "#1f1f1f"
 TEXTO_SECUNDARIO = "#6b6b6b"
