@@ -642,6 +642,7 @@ class RetinaDataset:
         max_images=None,
         seed=42,
         excluir_imagens=(),
+        split_seed=None,
         **kwargs,
     ):
         self.name = kwargs.get("name", "Bacilos-RetinaNet")
@@ -760,7 +761,9 @@ class RetinaDataset:
                 self.anotacoes,
                 self.caminhos_imagem,
                 maximo_imagens=max_images,
-                semente=seed,
+                # split_seed fixa treino/validacao/teste; seed muda so o treino
+                # (recortes, ordem, inicializacao). Sem split_seed, usa seed.
+                semente=seed if split_seed is None else split_seed,
             )
 
             comuns = {

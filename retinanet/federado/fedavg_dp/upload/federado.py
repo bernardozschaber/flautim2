@@ -93,6 +93,8 @@ EVAL_IOU = float(os.getenv("RETINA_EVAL_IOU", "0.1"))
 MAX_IMAGES = os.getenv("RETINA_MAX_IMAGES")
 MAX_IMAGES = int(MAX_IMAGES) if MAX_IMAGES else None
 SEED = int(os.getenv("RETINA_SEED", "42"))
+# Split treino/validacao/teste fixo entre sementes (ver sementes.py).
+SPLIT_SEED = int(os.getenv("RETINA_SPLIT_SEED", "42"))
 EXCLUDE_IMAGES = [
     nome.strip()
     for nome in os.getenv("RETINA_EXCLUDE_IMAGES", "S4F18.jpg").split(",")
@@ -784,6 +786,7 @@ def montar_dataset():
             batch_size=int(PARAMS["batch_size"]),
             num_workers=NUM_WORKERS,
             seed=SEED,
+            split_seed=SPLIT_SEED,
             excluir_imagens=EXCLUDE_IMAGES,
         )
 
