@@ -5,7 +5,7 @@
 # cada pasta; as pastas *_dp levam tambem o opacus no requirements.txt.
 set -euo pipefail
 cd "$(dirname "$0")"
-COMUNS=(federado.py dp.py tracker.py fl_common.py RetinaDataset.py RetinaExperiment.py RetinaModel.py requirements.txt)
+COMUNS=(federado.py dp.py sementes.py tracker.py fl_common.py RetinaDataset.py RetinaExperiment.py RetinaModel.py requirements.txt)
 for estrategia in fedprox fednova fedbn fedavg_dp fedprox_dp fednova_dp fedbn_dp fedavg_dp_controle; do
   for arquivo in "${COMUNS[@]}"; do
     cp "fedavg/upload/$arquivo" "$estrategia/upload/$arquivo"

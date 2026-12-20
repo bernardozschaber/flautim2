@@ -12,6 +12,7 @@ fedavg_dp_controle/                              controle: a mesma DP sem ruído
   logs/      log do job (copiar da plataforma)
   outputs/   saídas do job (baixar da plataforma)
 sincronizar.sh   copia o código comum de fedavg/upload para as outras pastas
+sementes.py      (em upload/) repete o experimento com várias sementes num job
 ```
 
 O código é **idêntico em todas as pastas**, exceto o `main.py`, que só fixa a
@@ -143,6 +144,27 @@ python retinanet/ferramentas/pareto.py retinanet/federado/*/outputs \
     retinanet/centralizado/optunaFocalF1/outputs --saida retinanet/ferramentas/pareto
 ```
 
+## Repetições com 5 sementes (fedavg, fedprox, fednova, fedbn)
+
+As quatro pastas sem DP rodam, por padrão, **5 sementes de treino (42–46)
+no mesmo job** (`sementes.py`). O split treino/validação/teste e a divisão
+lâmina → cliente ficam fixos (`RETINA_SPLIT_SEED=42`, o mesmo dos runs
+piloto); a semente muda a inicialização das cabeças, os recortes aleatórios
+e a ordem dos lotes. Cada semente grava em `/output/seed_<s>/`, com o
+`output.txt` dela.
+
+- Tempo: ~3 h por semente, **~15 h por job**. Para dividir, definir
+  `RETINA_SEEDS` no job (ex.: `42,43,44` num job e `45,46` em outro, da
+  mesma estratégia).
+- Se o job cair, reenviar com as mesmas sementes: as que já têm
+  `test_metrics.json` são puladas.
+- `RETINA_SEEDS=""` volta à execução única, sem subpastas.
+- O baseline centralizado com as mesmas sementes está em
+  `../centralizado/sementes/` (hiperparâmetros fixos, sem Optuna).
+- Os runs de semente única de 07/12 estão em `outputs/piloto-2026-12-07/`
+  e `logs/piloto-2026-12-07/`. Eles foram medidos antes da correção das
+  threads, por isso o tempo de agregação deles está inflado.
+
 ## Submeter
 
 1. Na plataforma, enviar a pasta `upload/` da estratégia. O `main.py` e o
@@ -168,6 +190,8 @@ Variáveis opcionais:
 | `RETINA_TIMEOUT_WORKER` | 600 | segundos que um worker pode levar para entregar um lote antes de o job dar erro (em vez de ficar parado) |
 | `RETINA_TORCH_THREADS` | cota de CPU do pod | threads do torch (o padrão lê o `cpu.max` do cgroup) |
 | `RETINA_CODECARBON` | 1 | 0 desliga o CodeCarbon |
+| `RETINA_SEEDS` | `42,43,44,45,46` (pastas sem DP) | sementes de treino rodadas em sequência no job; vazio = execução única |
+| `RETINA_SPLIT_SEED` | 42 | semente do split treino/validação/teste (fixa entre as repetições) |
 | `RETINA_PARAMS_JSON` | — | sobrescreve hiperparâmetros, ex.: `{"batch_size": 8}` |
 | `RETINA_MAX_IMAGES`, `RETINA_CROPS_PER_IMAGE` | — | teste rápido com poucos dados |
 
