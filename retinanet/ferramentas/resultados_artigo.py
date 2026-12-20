@@ -2,7 +2,7 @@
 
 Le apenas o que ja esta no repositorio:
   - centralizado/optunaFocalF1/outputs/{results.csv,output.txt,optuna/test_metrics.json}
-  - federado/<estrategia>/outputs/{results.csv,output.txt,test_metrics.json,tracker/}
+  - federado/<estrategia>/outputs/piloto-2026-12-07/{results.csv,output.txt,test_metrics.json,tracker/}
   - federado/<estrategia>_dp/outputs/v1-2026-12-10/ (DP-SGD, epsilon = 8)
 
 O output.txt traz, para cada uma das 40 imagens de teste, o numero de
@@ -52,8 +52,11 @@ LINHA_CLIENTE = re.compile(r"fl/dados > cliente (\d+): laminas=\[([^\]]*)\]")
 
 
 # ----------------------------------------------------------------- leitura
+PILOTO = "piloto-2026-12-07"   # runs de semente unica (42), antes das repeticoes
+
+
 def pasta(exp):
-    return CENTRAL if exp == "central" else RAIZ / "federado" / exp / "outputs"
+    return CENTRAL if exp == "central" else RAIZ / "federado" / exp / "outputs" / PILOTO
 
 
 def por_imagem(exp):
@@ -203,60 +206,114 @@ def fig_curvas(plt, figuras):
     plt.close(fig)
 
 
-def fig_pareto(plt, figuras, custos, testes):
-    """AP de teste x tempo total de execucao (h); comunicacao e identica entre estrategias."""
-    fig, ax = plt.subplots(figsize=(3.3, 2.3))
-    ap_c = testes["central"]["AP_VOC"]
-    ax.axhline(ap_c, color=CINZA, lw=1.0, ls="--")
-    ax.text(0.01, ap_c + 0.0004, "Centralized", transform=ax.get_yaxis_transform(),
-            color=TEXTO, fontsize=7, va="bottom")
-    pts = []
-    for e in ESTRATEGIAS:
-        x, y = custos[e]["duracao_h"], testes[e]["AP_VOC"]
-        pts.append((x, y, e))
-        ax.scatter([x], [y], s=28, color=CORES[e], marker=MARCADORES[e],
-                   edgecolor="white", linewidth=1.0, zorder=3)
-        dx, ha = (-5, "right") if e == "fedbn" else (5, "left")
-        ax.annotate(NOMES[e], (x, y), xytext=(dx, -3), textcoords="offset points",
-                    fontsize=7, color=TEXTO, ha=ha)
-    fronteira, melhor = [], -1
-    for x, y, e in sorted(pts):
+DETECTORES = ["RetinaNet", "Faster R-CNN", "EfficientDet-D0"]
+COR_DETECTOR = {"RetinaNet": "#257de0", "Faster R-CNN": "#f47230", "EfficientDet-D0": "#00b894"}
+
+
+def ler_outros():
+    """Faster R-CNN e EfficientDet-D0 (tabela dos colegas; P/R/F1 em IoU 0,1)."""
+    linhas = ler_csv(Path(__file__).resolve().parent / "artigo/outros_detectores.csv")
+    for linha in linhas:
+        for chave, valor in linha.items():
+            if chave not in ("modelo", "metodo"):
+                linha[chave] = float(valor)
+    return linhas
+
+
+def fig_pareto(plt, figuras, custos, testes, outros):
+    """AP50 de teste x comunicacao total (log), todos os detectores e estrategias."""
+    pontos = [("RetinaNet", e, custos[e]["comunicacao_gb"], testes[e]["AP50"]) for e in ESTRATEGIAS]
+    pontos += [(o["modelo"], o["metodo"], o["comunicacao_gb"], o["ap50"]) for o in outros]
+    fig, ax = plt.subplots(figsize=(3.3, 2.4))
+    ap_c = testes["central"]["AP50"]
+    ax.axhline(ap_c, color=COR_DETECTOR["RetinaNet"], lw=0.9, ls="--", zorder=1)
+    ax.text(5.6, ap_c + 0.002, "RetinaNet, centralized", color=TEXTO, fontsize=6.5, va="bottom")
+    for modelo, metodo, x, y in pontos:
+        ax.scatter([x], [y], s=26, color=COR_DETECTOR[modelo], marker=MARCADORES[metodo],
+                   edgecolor="white", linewidth=0.8, zorder=3)
+    fronteira, melhor = [], -1.0
+    for modelo, metodo, x, y in sorted(pontos, key=lambda p: (p[2], -p[3])):
         if y > melhor:
             fronteira.append((x, y))
             melhor = y
     ax.plot(*zip(*fronteira), color=CINZA, lw=0.8, zorder=2)
-    ax.set_xlabel("Total wall-clock time (h)")
-    ax.set_ylabel(r"Test AP$_{0.1}$")
-    ax.margins(x=0.25, y=0.25)
-    salvar(fig, figuras, "pareto_ap_time")
+    for modelo in DETECTORES:
+        xs = [x for m, _, x, _ in pontos if m == modelo]
+        ys = [y for m, _, _, y in pontos if m == modelo]
+        ax.annotate(modelo, (np_media(xs), min(ys)), xytext=(0, -9), textcoords="offset points",
+                    ha="center", va="top", fontsize=7, color=TEXTO)
+    ax.set_xscale("log")
+    ax.set_xticks([5, 10, 20, 50, 100])
+    ax.set_xticklabels(["5", "10", "20", "50", "100"])
+    ax.set_xlim(5, 130)
+    ax.set_ylim(0.64, 0.76)
+    ax.set_xlabel("Total communication (GB, log scale)")
+    ax.set_ylabel(r"Test AP$_{0.5}$")
+    from matplotlib.lines import Line2D
+    alcas = [Line2D([], [], color=CINZA, marker=MARCADORES[e], ls="", ms=4.5, label=NOMES[e])
+             for e in ESTRATEGIAS]
+    ax.legend(handles=alcas, loc="upper center", bbox_to_anchor=(0.5, 1.17), ncol=4,
+              frameon=False, handletextpad=0.2, columnspacing=0.9)
+    salvar(fig, figuras, "pareto_ap50_comm")
     plt.close(fig)
 
 
-def fig_laminas(plt, figuras, tab_lam, laminas):
-    """Recall por lamina: pontos deslocados (eixo y nao comeca em zero, entao nada de barras)."""
-    fig, ax = plt.subplots(figsize=(3.3, 2.1))
-    exps = ["central"] + ESTRATEGIAS
-    passo = 0.14
-    pos = np.arange(len(laminas))
-    for k, e in enumerate(exps):
-        vals = [tab_lam[l][e][1] for l in laminas]
-        desloc = (k - (len(exps) - 1) / 2) * passo
-        ax.scatter(pos + desloc, vals, s=16, color=CINZA if e == "central" else CORES[e],
-                   marker="x" if e == "central" else MARCADORES[e], linewidth=1.0 if e == "central" else 0.6,
-                   edgecolor=None if e == "central" else "white", label=NOMES[e], zorder=3)
-    for x in pos[:-1] + 0.5:
-        ax.axvline(x, color=GRADE, lw=0.6, zorder=1)
-    ax.set_xticks(pos)
-    ax.set_xticklabels([f"{l}\n({tab_lam[l]['central'][2]})" for l in laminas])
-    ax.set_xlim(-0.5, len(laminas) - 0.5)
-    ax.set_ylim(0.5, 1.0)
-    ax.set_ylabel("Test recall (sensitivity)")
-    ax.set_xlabel("Slide (annotated bacilli in test)")
-    ax.grid(axis="x", visible=False)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.2), ncol=5, frameon=False,
-              handlelength=1.0, columnspacing=0.8, handletextpad=0.3)
-    salvar(fig, figuras, "recall_per_slide")
-    plt.close(fig)
+def np_media(valores):
+    return float(np.exp(np.mean(np.log(valores))))
+
+
+def tabela_detectores(testes, custos, outros):
+    """Todos os detectores: desempenho (IoU 0,1 e AP50) e custo do treino federado."""
+    linhas = []
+    for e in ESTRATEGIAS:
+        t, c = testes[e], custos[e]
+        linhas.append({"modelo": "RetinaNet", "metodo": e, "precision": t["PRECISION"],
+                       "recall": t["RECALL"], "f1": t["F1"], "ap50": t["AP50"],
+                       "treino_cliente_rodada_s": c["treino_cr_s"],
+                       "pico_gpu_gib": c["vram_mib"] / 1024,
+                       "energia_mj": c["energia_gpu_wh"] * 3600 / 1e6,
+                       "comunicacao_gb": c["comunicacao_gb"], "rodadas": c["rodadas"]})
+    linhas += outros
+    centrais = {"RetinaNet": testes["central"]}
+    corpo = []
+    for modelo in DETECTORES:
+        do_modelo = {l["metodo"]: l for l in linhas if l["modelo"] == modelo}
+        melhor_f1 = max(l["f1"] for l in do_modelo.values())
+        melhor_ap = max(l["ap50"] for l in do_modelo.values())
+        rodadas = int(next(iter(do_modelo.values()))["rodadas"])
+        nome = modelo.replace("EfficientDet-D0", "EffDet-D0")
+        corpo.append(rf"\multicolumn{{10}}{{l}}{{\textit{{{nome}}} ({rodadas} rounds)}} \\")
+        cen = centrais.get(modelo)
+        if cen:
+            corpo.append(rf"\quad Centralized & {f3(cen['PRECISION'])} & {f3(cen['RECALL'])} & "
+                         rf"{f3(cen['F1'])} & {f3(cen['AP50'])} & -- & -- & -- & -- & -- \\")
+        else:
+            corpo.append(f"% TODO: baseline centralizado do {modelo} (os colegas vao mandar)")
+            corpo.append(r"\quad Centralized & -- & -- & -- & -- & -- & -- & -- & -- & -- \\")
+        for e in ESTRATEGIAS:
+            l = do_modelo[e]
+            f1 = f3(l["f1"]) if l["f1"] < melhor_f1 - 1e-9 else rf"\textbf{{{f3(l['f1'])}}}"
+            ap = f3(l["ap50"]) if l["ap50"] < melhor_ap - 1e-9 else rf"\textbf{{{f3(l['ap50'])}}}"
+            corpo.append(
+                f"\\quad {NOMES[e]} & {f3(l['precision'])} & {f3(l['recall'])} & {f1} & {ap} & "
+                f"{l['treino_cliente_rodada_s']:.1f} & {l['pico_gpu_gib']:.2f} & "
+                f"{l['energia_mj']:.2f} & {l['comunicacao_gb']:.2f} & "
+                f"{l['comunicacao_gb'] / l['rodadas']:.2f} \\\\")
+        corpo.append(r"\midrule")
+    corpo.pop()
+    return "\n".join([
+        r"\begin{table*}[t]", r"\centering",
+        r"\caption{Test performance and cost of the three detectors (5 clients, slide-based "
+        r"partition, 1 local epoch per round). Precision, recall and F1 at score threshold 0.5 "
+        r"and IoU 0.1; AP$_{0.5}$ is all-point average precision at IoU 0.5. Train: mean client "
+        r"training time per round. GPU: peak client memory. Energy: total GPU energy of client "
+        r"training. Comm.: total download and upload of fp32 weights, also per round. Best "
+        r"federated F1 and AP$_{0.5}$ of each detector in bold.}",
+        r"\label{tab:detectors}", r"\small",
+        r"\begin{tabular}{lccccccccc}", r"\toprule",
+        r" & & & & & Train & GPU & Energy & Comm. & Comm./rd \\",
+        r"Method & Prec. & Recall & F1 & AP$_{0.5}$ & (s) & (GiB) & (MJ) & (GB) & (GB) \\",
+        r"\midrule", *corpo, r"\bottomrule", r"\end{tabular}", r"\end{table*}", ""])
 
 
 # ----------------------------------------------------------------- tabelas
@@ -327,8 +384,12 @@ def main():
             "vram_mib": r["pico_vram_cliente_mib"],
             "agreg_medio_s": r["tempo_agregacao_medio_s"],
             "agreg_n5_s": r["escalabilidade"]["5"], "agreg_n10_s": r["escalabilidade"]["10"],
+            "treino_cr_s": r["tempo_treino_cliente_rodada_medio_s"],
+            "rodadas": r["rodadas"],
         }
     custos["central"] = {"duracao_h": duracao_central_h()}
+
+    outros = ler_outros()
 
     # ---- Bloco D (sensibilidade por lamina)
     donos = donos_das_laminas()
@@ -374,26 +435,7 @@ def main():
 
     # ---------------- tabelas LaTeX
     print("tabelas:")
-    ap_c, f1_c = testes["central"]["AP_VOC"], testes["central"]["F1"]
-    corpo = []
-    for e, la in zip(exps, linhas_a):
-        dap = "--" if e == "central" else f"{la['ap01'] - ap_c:+.3f}"
-        df1 = "--" if e == "central" else f"{la['f1'] - f1_c:+.3f}"
-        corpo.append(
-            f"{NOMES[e]} & {f3(la['precision'])} & {f3(la['recall'])} & "
-            f"{f3(la['f1'])} {{\\scriptsize[{f3(la['f1_ic_lo'])}, {f3(la['f1_ic_hi'])}]}} & "
-            f"{df1} & {f3(la['ap01'])} & {dap} & {f3(la['ap50'])} \\\\")
-    escrever(args.tabelas / "test_performance.tex", "\n".join([
-        r"\begin{table*}[t]", r"\centering",
-        r"\caption{RetinaNet on the held-out test set (40 images, 614 bacilli). Precision, "
-        r"recall and F1 at score threshold 0.5 and IoU 0.1; brackets give 95\% bootstrap "
-        r"intervals over test images. $\Delta$ is the difference to the centralized baseline. "
-        r"AP$_{0.1}$ and AP$_{0.5}$ are all-point average precision at IoU 0.1 and 0.5.}",
-        r"\label{tab:test-performance}",
-        r"\begin{tabular}{lccccccc}", r"\toprule",
-        r"Method & Precision & Recall & F1 [95\% CI] & $\Delta$F1 & AP$_{0.1}$ & "
-        r"$\Delta$AP$_{0.1}$ & AP$_{0.5}$ \\", r"\midrule",
-        corpo[0], r"\midrule", *corpo[1:], r"\bottomrule", r"\end{tabular}", r"\end{table*}", ""]))
+    escrever(args.tabelas / "detectors.tex", tabela_detectores(testes, custos, outros))
 
     curto = {"Centralized": "Cent."}
     corpo = [f"{lt['a']} vs.\\ {curto.get(lt['b'], lt['b'])} & {lt['delta_f1']:+.3f} & "
@@ -408,26 +450,6 @@ def main():
         r"\begin{tabular}{lcccc}", r"\toprule",
         r"Comparison & $\Delta$F1 & 95\% CI & $p$ & $p_{\mathrm{Holm}}$ \\", r"\midrule",
         *corpo[:4], r"\midrule", *corpo[4:], r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]))
-
-    corpo = []
-    for e in ESTRATEGIAS:
-        c = custos[e]
-        corpo.append(
-            f"{NOMES[e]} & {c['mb_envio']:.1f} & {c['comunicacao_gb']:.2f} & {c['duracao_h']:.2f} & "
-            f"{c['energia_gpu_wh']:.0f} & {c['agreg_n5_s']:.1f} & {c['agreg_n10_s']:.1f} & "
-            f"{f3(testes[e]['AP_VOC'])} \\\\")
-    escrever(args.tabelas / "cost.tex", "\n".join([
-        r"\begin{table*}[t]", r"\centering",
-        r"\caption{Cost of federated training (5 clients, 30 rounds, 1 local epoch, one NVIDIA "
-        r"H200). Communication counts download and upload of fp32 weights. Energy is the GPU "
-        r"energy of client training read from the NVML counter. Aggregation time is measured "
-        r"with the real client states, replicated to emulate $N=10$. The centralized baseline "
-        r"took " + f"{custos['central']['duracao_h']:.2f}" + r"\,h for 30 epochs.}",
-        r"\label{tab:cost}", r"\small",
-        r"\begin{tabular}{lccccccc}", r"\toprule",
-        r"Strategy & MB/transfer & Comm.\ (GB) & Time (h) & Energy (Wh) & "
-        r"Aggr.\ $N{=}5$ (s) & Aggr.\ $N{=}10$ (s) & AP$_{0.1}$ \\", r"\midrule",
-        *corpo, r"\bottomrule", r"\end{tabular}", r"\end{table*}", ""]))
 
     corpo = []
     for lam in laminas:
@@ -469,9 +491,8 @@ def main():
     estilo(plt)
     print("figuras:")
     fig_curvas(plt, args.figuras)
-    fig_pareto(plt, args.figuras, custos, testes)
-    fig_laminas(plt, args.figuras, tab_lam, laminas)
-    for nome in ("curves_ap_round", "pareto_ap_time", "recall_per_slide"):
+    fig_pareto(plt, args.figuras, custos, testes, outros)
+    for nome in ("curves_ap_round", "pareto_ap50_comm"):
         print(f"  {args.figuras / nome}.pdf")
 
     # ---------------- resumo no terminal

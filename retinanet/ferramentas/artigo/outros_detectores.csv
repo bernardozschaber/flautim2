@@ -1,0 +1,9 @@
+modelo,metodo,precision,recall,f1,ap50,treino_cliente_rodada_s,pico_gpu_gib,energia_mj,comunicacao_gb,rodadas,clientes
+Faster R-CNN,fedavg,0.7412,0.8755,0.8028,0.7108,37.08,3.88,1.74,82.81,50,5
+Faster R-CNN,fedbn,0.7551,0.8723,0.8095,0.7102,37.30,3.88,1.75,82.60,50,5
+Faster R-CNN,fednova,0.7514,0.8728,0.8076,0.7089,37.58,3.88,1.76,82.81,50,5
+Faster R-CNN,fedprox,0.7490,0.8743,0.8068,0.7104,39.02,4.04,1.81,82.81,50,5
+EfficientDet-D0,fedavg,0.9694,0.4445,0.6095,0.6786,38.03,1.29,1.44,7.97,50,5
+EfficientDet-D0,fedbn,0.9694,0.4445,0.6095,0.6786,39.62,1.29,1.50,7.78,50,5
+EfficientDet-D0,fednova,0.9671,0.4220,0.5876,0.6683,40.06,1.29,1.51,7.97,50,5
+EfficientDet-D0,fedprox,0.9715,0.4213,0.5877,0.6735,39.56,1.31,1.49,7.97,50,5
