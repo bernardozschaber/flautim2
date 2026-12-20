@@ -61,7 +61,7 @@ import RetinaModel
 import tracker as trk
 from fl_common import CODE_DIR, OUTPUT_DIR, RetinaError, ajustar_cpu, append_csv, etapa, log, log_erro
 
-NOME_EXPERIMENTO = "retinanet-optunaFocalF1-flautim2"
+NOME_EXPERIMENTO = os.getenv("RETINA_EXPERIMENTO", "retinanet-optunaFocalF1-flautim2")
 
 # Na Flautim 2.0 o dataset sobe junto com o codigo, dentro da pasta de
 # upload:
@@ -90,6 +90,11 @@ EVAL_IOU = float(os.getenv("RETINA_EVAL_IOU", "0.1"))
 MAX_IMAGES = os.getenv("RETINA_MAX_IMAGES")
 MAX_IMAGES = int(MAX_IMAGES) if MAX_IMAGES else None
 SEED = int(os.getenv("RETINA_SEED", "42"))
+# Split treino/validacao/teste fixo entre sementes (ver sementes.py).
+SPLIT_SEED = int(os.getenv("RETINA_SPLIT_SEED", "42"))
+# Com RETINA_PARAMS_JSON, pula a busca do Optuna e so treina/testa com
+# esses hiperparametros (usado nas repeticoes com varias sementes).
+PARAMS_FIXOS = json.loads(os.environ["RETINA_PARAMS_JSON"]) if os.getenv("RETINA_PARAMS_JSON") else None
 # S4F18.jpg chegou com 0 bytes no servidor da Flautim 1 e ficou de fora de
 # todos os runs; excluida aqui para os splits (e o teste) serem os mesmos.
 # RETINA_EXCLUDE_IMAGES="" usa as 200 imagens.
@@ -441,6 +446,7 @@ if __name__ == "__main__":
                 batch_size=4,
                 num_workers=NUM_WORKERS,
                 seed=SEED,
+                split_seed=SPLIT_SEED,
                 excluir_imagens=EXCLUDE_IMAGES,
             )
     except RetinaError as erro:
@@ -455,60 +461,65 @@ if __name__ == "__main__":
     )
 
     pasta_optuna = str(OUTPUT_DIR / "optuna")
-    log(
-        f"rtn/optuna > busca: {N_TRIALS} trials x {TRIAL_EPOCHS} epocas (validacao a "
-        f"cada {VAL_EVERY}), timeout={TIMEOUT_HOURS}h, objetivo={OBJECTIVE} na validacao, "
-        f"resultados em {pasta_optuna}"
-    )
-
-    inicio_busca = time.time()
-    optuna.logging.set_verbosity(optuna.logging.WARNING)
-    study = optuna.create_study(
-        study_name=NOME_EXPERIMENTO,
-        direction="maximize",
-        sampler=optuna.samplers.TPESampler(seed=SEED, multivariate=True, n_startup_trials=6),
-        # Nao poda antes de 3 trials completos nem antes da 4a epoca: o
-        # aquecimento do lr deixa as primeiras epocas pouco informativas.
-        pruner=optuna.pruners.MedianPruner(n_startup_trials=3, n_warmup_steps=4),
-    )
-    for configuracao in CONFIGURACOES_INICIAIS:
-        study.enqueue_trial(configuracao)
-
-    with tempfile.TemporaryDirectory(prefix="rtn_optuna_") as pasta_tmp:
-        with etapa("busca de hiperparametros (Optuna)", object="optuna"):
-            study.optimize(
-                criar_objetivo(optuna, dataset, pasta_tmp),
-                n_trials=N_TRIALS,
-                timeout=TIMEOUT_HOURS * 3600,
-                callbacks=[lambda s, t: resumo_trial(s, t, pasta_optuna)],
-                catch=(Exception,),
-                gc_after_trial=True,
-            )
-
-    concluidos = [t for t in study.trials if t.state.name == "COMPLETE"]
-    estados = {}
-    for t in study.trials:
-        estados[t.state.name] = estados.get(t.state.name, 0) + 1
-    log(f"rtn/optuna > busca encerrada: {len(study.trials)} trials, estados={estados}")
-    if not concluidos:
-        log("rtn/optuna > ERRO: nenhum trial concluido; nada para retreinar")
-        raise SystemExit(1)
-
-    ranking = sorted(concluidos, key=lambda t: t.value, reverse=True)
-    for posicao, t in enumerate(ranking[:5], 1):
-        log(f"rtn/optuna > top {posicao}: trial {t.number} {OBJECTIVE}={t.value:.4f} {json.dumps(t.params)}")
-    try:
-        importancias = optuna.importance.get_param_importances(study)
+    if PARAMS_FIXOS is not None:
+        duracao_busca = 0.0
+        melhores = {**FIXOS_BUSCA, **PARAMS_FIXOS}
+        log(f"rtn/optuna > RETINA_PARAMS_JSON definido: sem busca; hiperparametros fixos {json.dumps(melhores)}")
+    else:
         log(
-            "rtn/optuna > importancia dos hiperparametros: "
-            + ", ".join(f"{k}={v:.3f}" for k, v in importancias.items())
+            f"rtn/optuna > busca: {N_TRIALS} trials x {TRIAL_EPOCHS} epocas (validacao a "
+            f"cada {VAL_EVERY}), timeout={TIMEOUT_HOURS}h, objetivo={OBJECTIVE} na validacao, "
+            f"resultados em {pasta_optuna}"
         )
-    except Exception as erro:
-        log(f"rtn/optuna > importancia nao calculada: {type(erro).__name__}: {erro}")
 
-    duracao_busca = time.time() - inicio_busca
-    melhores = {**FIXOS_BUSCA, **study.best_params}
-    log(f"rtn/optuna > melhor configuracao (trial {study.best_trial.number}): {json.dumps(melhores)}")
+        inicio_busca = time.time()
+        optuna.logging.set_verbosity(optuna.logging.WARNING)
+        study = optuna.create_study(
+            study_name=NOME_EXPERIMENTO,
+            direction="maximize",
+            sampler=optuna.samplers.TPESampler(seed=SEED, multivariate=True, n_startup_trials=6),
+            # Nao poda antes de 3 trials completos nem antes da 4a epoca: o
+            # aquecimento do lr deixa as primeiras epocas pouco informativas.
+            pruner=optuna.pruners.MedianPruner(n_startup_trials=3, n_warmup_steps=4),
+        )
+        for configuracao in CONFIGURACOES_INICIAIS:
+            study.enqueue_trial(configuracao)
+
+        with tempfile.TemporaryDirectory(prefix="rtn_optuna_") as pasta_tmp:
+            with etapa("busca de hiperparametros (Optuna)", object="optuna"):
+                study.optimize(
+                    criar_objetivo(optuna, dataset, pasta_tmp),
+                    n_trials=N_TRIALS,
+                    timeout=TIMEOUT_HOURS * 3600,
+                    callbacks=[lambda s, t: resumo_trial(s, t, pasta_optuna)],
+                    catch=(Exception,),
+                    gc_after_trial=True,
+                )
+
+        concluidos = [t for t in study.trials if t.state.name == "COMPLETE"]
+        estados = {}
+        for t in study.trials:
+            estados[t.state.name] = estados.get(t.state.name, 0) + 1
+        log(f"rtn/optuna > busca encerrada: {len(study.trials)} trials, estados={estados}")
+        if not concluidos:
+            log("rtn/optuna > ERRO: nenhum trial concluido; nada para retreinar")
+            raise SystemExit(1)
+
+        ranking = sorted(concluidos, key=lambda t: t.value, reverse=True)
+        for posicao, t in enumerate(ranking[:5], 1):
+            log(f"rtn/optuna > top {posicao}: trial {t.number} {OBJECTIVE}={t.value:.4f} {json.dumps(t.params)}")
+        try:
+            importancias = optuna.importance.get_param_importances(study)
+            log(
+                "rtn/optuna > importancia dos hiperparametros: "
+                + ", ".join(f"{k}={v:.3f}" for k, v in importancias.items())
+            )
+        except Exception as erro:
+            log(f"rtn/optuna > importancia nao calculada: {type(erro).__name__}: {erro}")
+
+        duracao_busca = time.time() - inicio_busca
+        melhores = {**FIXOS_BUSCA, **study.best_params}
+        log(f"rtn/optuna > melhor configuracao (trial {study.best_trial.number}): {json.dumps(melhores)}")
 
     if not FINAL_RETRAIN:
         log("rtn/run > RETINA_FINAL_RETRAIN=0: sem retreino final")
