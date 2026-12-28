@@ -153,7 +153,8 @@ piloto); a semente muda a inicialização das cabeças, os recortes aleatórios
 e a ordem dos lotes. Cada semente grava em `/output/seed_<s>/`, com o
 `output.txt` dela.
 
-- Tempo: ~3 h por semente, **~15 h por job**. Para dividir, definir
+- Tempo medido (FedNova, 22/12, fatia MIG 1g.18gb): 23 min por semente,
+  **~2 h por job**. Para dividir, definir
   `RETINA_SEEDS` no job (ex.: `42,43,44` num job e `45,46` em outro, da
   mesma estratégia).
 - Se o job cair, reenviar com as mesmas sementes: as que já têm

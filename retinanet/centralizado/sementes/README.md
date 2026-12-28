@@ -5,7 +5,8 @@ treino (42–46) dos experimentos federados, no mesmo split (semente 42).
 
 - Sem busca do Optuna: os hiperparâmetros são os vencedores de
   `../optunaFocalF1` (trial 9), fixados no `main.py` via `RETINA_PARAMS_JSON`.
-- 30 épocas por semente, ~3 h cada, **~15 h no job**. Para dividir, defina
+- 30 épocas por semente. O FedNova com 5 sementes levou ~2 h no total depois da
+  correção das threads; o centralizado ainda não foi medido. Para dividir, defina
   `RETINA_SEEDS` (ex.: `42,43,44` e `45,46`).
 - Cada semente grava em `/output/seed_<s>/` (`optuna/test_metrics.json`,
   `results.csv`, `tracker/`, `output.txt`). Sementes já concluídas são puladas
