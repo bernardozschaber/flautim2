@@ -1,0 +1,39 @@
+{
+  "estrategia": "fedbn",
+  "params": {
+    "trainable_layers": 5,
+    "warmup_steps": 300,
+    "learning_rate": 0.0019415041246955004,
+    "momentum": 0.9481744067950815,
+    "weight_decay": 0.0003462732784236152,
+    "grad_clip": 5.0,
+    "batch_size": 4,
+    "focal_alpha": 0.6,
+    "focal_gamma": 1.5,
+    "fg_iou": 0.4,
+    "nms_thresh": 0.3,
+    "merge_nms": 0.25
+  },
+  "rodadas": 30,
+  "epocas_locais": 1,
+  "clientes": 5,
+  "particao": "lamina",
+  "metricas": {
+    "PRECISION": 0.8049132947976878,
+    "RECALL": 0.9071661237785016,
+    "F1": 0.8529862174578866,
+    "AP_TESE": 0.8610174176422966,
+    "AP_VOC": 0.9210123815319976,
+    "AP50": 0.7125062100502686,
+    "F1_IOU50": 0.7396630934150077,
+    "THRESHOLD": 0.5,
+    "PREDICTIONS": 692.0,
+    "GROUND_TRUTH": 614.0,
+    "PRECISION_VAL_THRESHOLD": 0.8391167192429022,
+    "RECALL_VAL_THRESHOLD": 0.8664495114006515,
+    "F1_VAL_THRESHOLD": 0.8525641025641025,
+    "AP_TESE_VAL_THRESHOLD": 0.8282440750202409,
+    "VAL_THRESHOLD": 0.55,
+    "MELHOR_RODADA": 29.0
+  }
+}

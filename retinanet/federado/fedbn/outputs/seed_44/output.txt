@@ -1,0 +1,1745 @@
+[RTN] rtn/run > experimento federado: retinanet-fedbn
+[RTN] rtn/run > threads do torch: 112 -> 6 (cota de CPU do pod: 6)
+[RTN] rtn/run > workers do DataLoader de treino: 4 (auto: CPUs da cota - 2, max 8)
+[RTN] rtn/run > ambiente | python=3.11.18 torch=2.14.1+cu126 cuda=True cwd=/nfs/tmp/bernardozschaber/fedbn-3/input codigo=/nfs/tmp/bernardozschaber/fedbn-3/input output=/output/seed_44
+[RTN] rtn/run > gpu: NVIDIA H200 MIG 1g.18gb; VRAM livre=15.9/16.0 GiB
+[RTN] rtn/run > cpu: os.cpu_count=224, afinidade=224, cgroup cpu.max=600000 100000, torch threads=6
+[RTN] rtn/run > variaveis RETINA_*: {'RETINA_FL_ESTRATEGIA': 'fedbn', 'RETINA_OPTUNA_TIMEOUT_HOURS': '24', 'RETINA_OUTPUT_DIR': '/output/seed_44', 'RETINA_SEED': '44', 'RETINA_SEEDS': '42,43,44,45,46', 'RETINA_SEMENTE_FILHO': '1', 'RETINA_SPLIT_SEED': '42'}
+[RTN] rtn/run > hiperparametros (optunaFocalF1 trial 9): {"trainable_layers": 5, "warmup_steps": 300, "learning_rate": 0.0019415041246955004, "momentum": 0.9481744067950815, "weight_decay": 0.0003462732784236152, "grad_clip": 5.0, "batch_size": 4, "focal_alpha": 0.6, "focal_gamma": 1.5, "fg_iou": 0.4, "nms_thresh": 0.3, "merge_nms": 0.25}
+[RTN] INICIO: construcao do Dataset
+[RTN] rtn/dados > inicializando o dataset de bacilos
+[RTN] rtn/dados > configuracao: tile_size=640, tile_overlap=128, crops_por_imagem=8, batch_size=4, num_workers=4, shuffle=True, semente=44, max_images=todas
+[RTN] INICIO: localizar o dataset no disco
+[RTN] rtn/dados > procurando o dataset a partir de: /nfs/tmp/bernardozschaber/fedbn-3/input/Dataset
+[RTN] rtn/dados >   diretorio existe: /nfs | 2 item(ns): .migracao, tmp
+[RTN] rtn/dados >   diretorio existe: /nfs/tmp | 40 item(ns): abraao-couto, allana-tavares, ana-teste, arthur-faria, beatriz@fl, bernardoloeseramaral, bernardozschaber, beto-teste ...
+[RTN] rtn/dados >   diretorio existe: /nfs/tmp/bernardozschaber | 59 item(ns): .keep, 1111111, 1again, 22222222, 2again, 333333333, 3again, 4444444 ...
+[RTN] rtn/dados >   diretorio existe: /nfs/tmp/bernardozschaber/fedbn-3 | 2 item(ns): input, output
+[RTN] rtn/dados >   diretorio existe: /nfs/tmp/bernardozschaber/fedbn-3/input | 13 item(ns): .ready, Dataset, RetinaDataset.py, RetinaExperiment.py, RetinaModel.py, __pycache__, dp.py, federado.py ...
+[RTN] rtn/dados >   diretorio existe: /nfs/tmp/bernardozschaber/fedbn-3/input/Dataset | 3 item(ns): Annotation.csv, images, view.py
+[RTN] rtn/dados > caminho do dataset encontrado | annotation=/nfs/tmp/bernardozschaber/fedbn-3/input/Dataset/Annotation.csv images=/nfs/tmp/bernardozschaber/fedbn-3/input/Dataset/images
+[RTN] OK: localizar o dataset no disco | 0.0s
+[RTN] INICIO: indexar as imagens recursivamente
+[RTN] rtn/dados > arquivos indexados: 500; nomes repetidos ignorados=0
+[RTN] OK: indexar as imagens recursivamente | 0.0s
+[RTN] INICIO: ler o Annotation.csv
+[RTN] rtn/dados > lendo anotacoes em /nfs/tmp/bernardozschaber/fedbn-3/input/Dataset/Annotation.csv (113694 bytes)
+[RTN] rtn/dados > csv interpretado: 3145 linhas; colunas=['filename', 'xmin', 'ymin', 'xmax', 'ymax', 'label']
+[RTN] rtn/dados > rotulos presentes: {'bacillus': 2941, 'cluster': 204}; o detector e de uma classe, entao todos contam como objeto positivo
+[RTN] rtn/dados > anotacoes validas: 3145 caixas em 200 imagens; duplicatas removidas=0
+[RTN] rtn/dados > tamanho das caixas (px originais, sqrt(area)): p10=51.4, mediana=72.3, p90=116.5; largura mediana=71.0, altura mediana=78.0
+[RTN] rtn/dados > escala das imagens: 0.5533 (automatica (bacilo mediano -> 40 px)); bacilo mediano passa a ter ~40.0 px
+[RTN] OK: ler o Annotation.csv | 0.0s
+[RTN] INICIO: validar e carregar as imagens anotadas
+[RTN] rtn/dados > imagem excluida por configuracao: S4F18.jpg
+[RTN] rtn/dados > conferindo a leitura de 199 imagens anotadas
+[RTN] rtn/dados > tamanho original das imagens: largura 794-2560, altura 797-2557
+[RTN] rtn/dados > validacao das imagens concluida: legiveis=199, ignoradas=0; cache em RAM=589 MiB (199 imagens)
+[RTN] OK: validar e carregar as imagens anotadas | 6.2s
+[RTN] INICIO: montar os splits treino/validacao/teste
+[RTN] rtn/dados > cruzamento anotacoes x imagens: encontradas=199, ausentes=1
+[RTN] rtn/dados > split sem sobreposicao: treino=139, validacao=20, teste=40, semente=42, limite=todas
+[RTN] rtn/dados > particoes pytorch criadas: treino=139 imagens (1112 recortes/epoca), validacao=20 imagens (108 ladrilhos), teste=40 imagens (208 ladrilhos)
+[RTN] OK: montar os splits treino/validacao/teste | 0.1s
+[RTN] OK: construcao do Dataset | 6.4s
+[RTN] INICIO: montar servidor e clientes
+[RTN] rtn/modelo > iniciando a construcao do retinanet R50-FPN v2
+[RTN] rtn/modelo > backbone pre-treinado COCO: True
+[RTN] INICIO: carregar o detector e o backbone ResNet-50
+[RTN] OK: carregar o detector e o backbone ResNet-50 | 0.4s
+[RTN] INICIO: ajustar ancoras e cabeca de classificacao
+[RTN] OK: ajustar ancoras e cabeca de classificacao | 0.0s
+[RTN] rtn/modelo > ancoras: ((16, 20, 25), (32, 40, 51), (64, 81, 102), (128, 161, 203), (256, 323, 406)); classes=2 (inclui o fundo); camadas treinaveis do backbone=5
+[RTN] rtn/modelo > entrada fixa em 640x640; score_thresh=0.05, nms_thresh=0.3, detections_per_img=300
+[RTN] rtn/modelo > parametros: total=36,352,630, treinaveis=36,352,630
+[RTN] rtn/modelo > construcao concluida
+[RTN] rtn/exp > experimento centralizado criado
+[RTN] rtn/exp > dispositivo selecionado: cuda
+[RTN] rtn/exp > gpu: NVIDIA H200 MIG 1g.18gb; CUDA=12.6
+[RTN] rtn/exp > treinamento: epochs=30, lr=0.0019415041246955004, momentum=0.9481744067950815, weight_decay=0.0003462732784236152, warmup=300 passos + cosseno, grad_clip=5.0
+[RTN] rtn/exp > avaliacao (protocolo da tese): IoU=0.1, limiar de score=0.5, NMS entre ladrilhos=0.25
+[RTN] rtn/exp > checkpoint: /output/seed_44/retinanet_bacilos.pt
+[RTN] fl/srv > estrategia=fedbn; modelo: 36,352,630 parametros, state_dict=145.6 MB; trafega por envio=145.2 MB (97/362 tensores; BatchNorm: 265 tensores, locais)
+[RTN] fl/dados > cliente 0: laminas=['S4'], treino=21, validacao=1, teste=2 imagens
+[RTN] fl/dados > cliente 1: laminas=['S5'], treino=19, validacao=2, teste=4 imagens
+[RTN] fl/dados > cliente 2: laminas=['S3', 'S7'], treino=35, validacao=8, teste=7 imagens
+[RTN] fl/dados > cliente 3: laminas=['S1', 'S6'], treino=33, validacao=5, teste=12 imagens
+[RTN] fl/dados > cliente 4: laminas=['S2', 'S8'], treino=31, validacao=4, teste=15 imagens
+[RTN] rtn/dados > teste dos workers do DataLoader: ok (4 workers, lote (4, 3, 640, 640) em 0.4s)
+[RTN] tracker > energia da GPU: fonte=nvml-contador
+[codecarbon INFO @ 09:33:07] offline tracker init
+[codecarbon WARNING @ 09:33:07] Multiple instances of codecarbon are allowed to run at the same time.
+/nfs/tmp/bernardozschaber/fedbn-3/input/tracker.py:267: FutureWarning: The save_to_* parameters are deprecated and will be removed in a future version. Use output_methods=[OutputMethod.CSV, ...] instead.
+  self.tracker = OfflineEmissionsTracker(
+[RTN] tracker > CodeCarbon ligado (energia total de CPU + GPU + RAM do run)
+[RTN] tracker > saidas em /output/seed_44/tracker
+[RTN] OK: montar servidor e clientes | 2.9s
+[RTN] INICIO: treino federado (fedbn)
+[RTN] fl/srv > INICIO: fedbn, 5 clientes (lamina), 30 rodadas x 1 epoca(s) local(is)
+[RTN] fl/srv > ===== rodada 1/30 =====
+[RTN] rtn/treino > inicio da epoca 1/30; lotes=42
+[RTN] rtn/treino > primeiro lote: tensor=(4, 3, 640, 640), caixas=[15, 14, 7, 10]
+[RTN] rtn/modelo > primeiro forward: entrada=(3, 640, 640), modo=treino
+/nfs/tmp/bernardozschaber/fedbn-3/input/RetinaExperiment.py:278: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  detalhes = ", ".join(f"{k}={float(v):.4f}" for k, v in perdas.items())
+[RTN] rtn/treino > epoca 1/30, lote 25/42: loss=2.1924 (classification=1.5869, bbox_regression=0.6056), lr=3.87e-04
+[RTN] rtn/treino > fim da epoca 1/30: loss_medio=2.4876, LOSS_CLASSIFICATION=1.8750, LOSS_BBOX_REGRESSION=0.6126, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=6.48e-04
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2548 MiB
+[RTN] tracker > rodada 1 cliente 0: treino=7.2s (7.2s/epoca), VRAM pico=2548 MiB, RAM pico=3256 MiB, energia GPU=1531 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 1/30; lotes=38
+[RTN] rtn/treino > primeiro lote: tensor=(4, 3, 640, 640), caixas=[34, 20, 13, 34]
+[RTN] rtn/treino > epoca 1/30, lote 25/38: loss=3.5147 (classification=2.9037, bbox_regression=0.6110), lr=4.27e-04
+[RTN] rtn/treino > fim da epoca 1/30: loss_medio=2.6909, LOSS_CLASSIFICATION=2.0944, LOSS_BBOX_REGRESSION=0.5965, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=6.48e-04
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2584 MiB
+[RTN] tracker > rodada 1 cliente 1: treino=5.6s (5.6s/epoca), VRAM pico=2584 MiB, RAM pico=3436 MiB, energia GPU=1135 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 1/30; lotes=70
+[RTN] rtn/treino > primeiro lote: tensor=(4, 3, 640, 640), caixas=[3, 48, 8, 48]
+[RTN] rtn/treino > epoca 1/30, lote 25/70: loss=2.4946 (classification=1.8888, bbox_regression=0.6059), lr=2.33e-04
+[RTN] rtn/treino > epoca 1/30, lote 50/70: loss=1.9765 (classification=1.3954, bbox_regression=0.5811), lr=4.64e-04
+[RTN] rtn/treino > fim da epoca 1/30: loss_medio=2.8558, LOSS_CLASSIFICATION=2.2706, LOSS_BBOX_REGRESSION=0.5851, BOXES=5735.0000, lotes=70/70 (nao finitos=0), lr=6.48e-04
+[RTN] rtn/treino > memoria CUDA: alocada=450 MiB, pico=2639 MiB
+[RTN] tracker > rodada 1 cliente 2: treino=10.0s (10.0s/epoca), VRAM pico=2639 MiB, RAM pico=3487 MiB, energia GPU=2228 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 1/30; lotes=66
+[RTN] rtn/treino > primeiro lote: tensor=(4, 3, 640, 640), caixas=[5, 4, 2, 3]
+[RTN] rtn/treino > epoca 1/30, lote 25/66: loss=2.6956 (classification=2.0360, bbox_regression=0.6595), lr=2.47e-04
+[RTN] rtn/treino > epoca 1/30, lote 50/66: loss=2.4394 (classification=1.8482, bbox_regression=0.5912), lr=4.92e-04
+[RTN] rtn/treino > fim da epoca 1/30: loss_medio=3.1212, LOSS_CLASSIFICATION=2.5300, LOSS_BBOX_REGRESSION=0.5912, BOXES=856.0000, lotes=66/66 (nao finitos=0), lr=6.48e-04
+[RTN] rtn/treino > memoria CUDA: alocada=447 MiB, pico=2520 MiB
+[RTN] tracker > rodada 1 cliente 3: treino=9.4s (9.4s/epoca), VRAM pico=2520 MiB, RAM pico=3691 MiB, energia GPU=2110 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 1/30; lotes=62
+[RTN] rtn/treino > primeiro lote: tensor=(4, 3, 640, 640), caixas=[52, 3, 4, 16]
+[RTN] rtn/treino > epoca 1/30, lote 25/62: loss=2.1802 (classification=1.5788, bbox_regression=0.6014), lr=2.63e-04
+[RTN] rtn/treino > epoca 1/30, lote 50/62: loss=1.9771 (classification=1.3839, bbox_regression=0.5932), lr=5.23e-04
+[RTN] rtn/treino > fim da epoca 1/30: loss_medio=2.7087, LOSS_CLASSIFICATION=2.1034, LOSS_BBOX_REGRESSION=0.6052, BOXES=3179.0000, lotes=62/62 (nao finitos=0), lr=6.48e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2652 MiB
+[RTN] tracker > rodada 1 cliente 4: treino=8.9s (8.9s/epoca), VRAM pico=2652 MiB, RAM pico=3849 MiB, energia GPU=1971 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 1 servidor: agregacao=0.04s, RAM pico=3891 MiB (+136; modelos em memoria=969 MiB), comunicacao acumulada=1.45 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=2, acertos(IoU 0.1)=2
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=0, acertos(IoU 0.1)=0
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=1, acertos(IoU 0.1)=0
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=0, acertos(IoU 0.1)=0
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=11, acertos(IoU 0.1)=3
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=0, acertos(IoU 0.1)=0
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=13, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=19, acertos(IoU 0.1)=3
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=14, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=0, acertos(IoU 0.1)=0
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=2, acertos(IoU 0.1)=2
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=4, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=4, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=7, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=0, acertos(IoU 0.1)=0
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=6, acertos(IoU 0.1)=2
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=2, acertos(IoU 0.1)=0
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=3, acertos(IoU 0.1)=1
+[RTN] fl/valid > rodada 1: PRECISION=0.3800, RECALL=0.1242, F1=0.1872, AP_TESE=0.0682, AP_VOC=0.2370, AP50=0.0319, F1_IOU50=0.0542, THRESHOLD=0.5000, PREDICTIONS=100.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.3000, F1_BEST_THRESHOLD=0.3093
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: -1.0000 -> 0.2370 na rodada 1; limiar escolhido=0.30
+[RTN] fl/srv > rodada 1/30 concluida em 45s; loss_treino=2.8078, F1_val=0.1872, AP_VOC_val=0.2370
+[RTN] fl/srv > ===== rodada 2/30 =====
+[RTN] rtn/treino > inicio da epoca 2/30; lotes=42
+[RTN] rtn/treino > epoca 2/30, lote 25/42: loss=1.3633 (classification=0.7433, bbox_regression=0.6200), lr=1.03e-03
+[RTN] rtn/treino > fim da epoca 2/30: loss_medio=1.4676, LOSS_CLASSIFICATION=0.8698, LOSS_BBOX_REGRESSION=0.5978, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.29e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2548 MiB
+[RTN] tracker > rodada 2 cliente 0: treino=6.2s (6.2s/epoca), VRAM pico=2548 MiB, RAM pico=4601 MiB, energia GPU=1348 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 2/30; lotes=38
+[RTN] rtn/treino > epoca 2/30, lote 25/38: loss=1.6273 (classification=1.0421, bbox_regression=0.5852), lr=1.07e-03
+[RTN] rtn/treino > fim da epoca 2/30: loss_medio=1.6282, LOSS_CLASSIFICATION=1.0432, LOSS_BBOX_REGRESSION=0.5850, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.29e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2586 MiB
+[RTN] tracker > rodada 2 cliente 1: treino=5.8s (5.8s/epoca), VRAM pico=2586 MiB, RAM pico=4588 MiB, energia GPU=1197 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 2/30; lotes=70
+[RTN] rtn/treino > epoca 2/30, lote 25/70: loss=1.7363 (classification=1.1463, bbox_regression=0.5900), lr=8.79e-04
+[RTN] rtn/treino > epoca 2/30, lote 50/70: loss=1.4875 (classification=0.9030, bbox_regression=0.5845), lr=1.11e-03
+[RTN] rtn/treino > fim da epoca 2/30: loss_medio=1.8058, LOSS_CLASSIFICATION=1.2347, LOSS_BBOX_REGRESSION=0.5711, BOXES=5812.0000, lotes=70/70 (nao finitos=0), lr=1.29e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2638 MiB
+[RTN] tracker > rodada 2 cliente 2: treino=10.3s (10.3s/epoca), VRAM pico=2638 MiB, RAM pico=4738 MiB, energia GPU=2265 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 2/30; lotes=66
+/nfs/tmp/bernardozschaber/fedbn-3/input/RetinaExperiment.py:269: UserWarning: Detected call of `lr_scheduler.step()` before `optimizer.step()`. In PyTorch 1.1.0 and later, you should call them in the opposite order: `optimizer.step()` before `lr_scheduler.step()`.  Failure to do this will result in PyTorch skipping the first value of the learning rate schedule. See more details at https://pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate
+  self.scheduler.step()
+[RTN] rtn/treino > epoca 2/30, lote 25/66: loss=2.1980 (classification=1.5861, bbox_regression=0.6119), lr=8.93e-04
+[RTN] rtn/treino > epoca 2/30, lote 50/66: loss=6.8145 (classification=6.3559, bbox_regression=0.4586), lr=1.14e-03
+[RTN] rtn/treino > fim da epoca 2/30: loss_medio=2.5405, LOSS_CLASSIFICATION=1.9784, LOSS_BBOX_REGRESSION=0.5622, BOXES=811.0000, lotes=66/66 (nao finitos=0), lr=1.29e-03
+[RTN] rtn/treino > memoria CUDA: alocada=450 MiB, pico=2522 MiB
+[RTN] tracker > rodada 2 cliente 3: treino=9.7s (9.7s/epoca), VRAM pico=2522 MiB, RAM pico=4871 MiB, energia GPU=2111 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 2/30; lotes=62
+[RTN] rtn/treino > epoca 2/30, lote 25/62: loss=1.9719 (classification=1.3624, bbox_regression=0.6095), lr=9.09e-04
+[RTN] rtn/treino > epoca 2/30, lote 50/62: loss=1.6185 (classification=1.0443, bbox_regression=0.5742), lr=1.17e-03
+[RTN] rtn/treino > fim da epoca 2/30: loss_medio=1.8983, LOSS_CLASSIFICATION=1.3077, LOSS_BBOX_REGRESSION=0.5906, BOXES=3205.0000, lotes=62/62 (nao finitos=0), lr=1.29e-03
+[RTN] rtn/treino > memoria CUDA: alocada=447 MiB, pico=2638 MiB
+[RTN] tracker > rodada 2 cliente 4: treino=8.7s (8.7s/epoca), VRAM pico=2638 MiB, RAM pico=4966 MiB, energia GPU=1926 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 2 servidor: agregacao=0.04s, RAM pico=5057 MiB (+136; modelos em memoria=969 MiB), comunicacao acumulada=2.90 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=17, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=7, acertos(IoU 0.1)=2
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=3, acertos(IoU 0.1)=2
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=1, acertos(IoU 0.1)=0
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=14, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=3, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=38, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=30, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=20, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=36, acertos(IoU 0.1)=22
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=6, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=13, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=20, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=17
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=14, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=24, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=18, acertos(IoU 0.1)=12
+[RTN] fl/valid > rodada 2: PRECISION=0.4738, RECALL=0.5033, F1=0.4881, AP_TESE=0.3409, AP_VOC=0.4804, AP50=0.1314, F1_IOU50=0.2567, THRESHOLD=0.5000, PREDICTIONS=325.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5000, F1_BEST_THRESHOLD=0.4881
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.2370 -> 0.4804 na rodada 2; limiar escolhido=0.50
+[RTN] fl/srv > rodada 2/30 concluida em 44s; loss_treino=1.9255, F1_val=0.4881, AP_VOC_val=0.4804
+[RTN] fl/srv > ===== rodada 3/30 =====
+[RTN] rtn/treino > inicio da epoca 3/30; lotes=42
+[RTN] rtn/treino > epoca 3/30, lote 25/42: loss=1.0615 (classification=0.4806, bbox_regression=0.5808), lr=1.68e-03
+[RTN] rtn/treino > fim da epoca 3/30: loss_medio=1.1208, LOSS_CLASSIFICATION=0.5556, LOSS_BBOX_REGRESSION=0.5652, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.94e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2550 MiB
+[RTN] tracker > rodada 3 cliente 0: treino=6.5s (6.5s/epoca), VRAM pico=2550 MiB, RAM pico=5419 MiB, energia GPU=1402 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 3/30; lotes=38
+[RTN] rtn/treino > epoca 3/30, lote 25/38: loss=1.5652 (classification=0.9859, bbox_regression=0.5794), lr=1.72e-03
+[RTN] rtn/treino > fim da epoca 3/30: loss_medio=1.4588, LOSS_CLASSIFICATION=0.8923, LOSS_BBOX_REGRESSION=0.5665, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.94e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2586 MiB
+[RTN] tracker > rodada 3 cliente 1: treino=6.0s (6.0s/epoca), VRAM pico=2586 MiB, RAM pico=5424 MiB, energia GPU=1203 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 3/30; lotes=70
+[RTN] rtn/treino > epoca 3/30, lote 25/70: loss=2.5983 (classification=2.0303, bbox_regression=0.5680), lr=1.53e-03
+[RTN] rtn/treino > epoca 3/30, lote 50/70: loss=1.2569 (classification=0.7259, bbox_regression=0.5310), lr=1.76e-03
+[RTN] rtn/treino > fim da epoca 3/30: loss_medio=1.6606, LOSS_CLASSIFICATION=1.1116, LOSS_BBOX_REGRESSION=0.5490, BOXES=5803.0000, lotes=70/70 (nao finitos=0), lr=1.94e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2634 MiB
+[RTN] tracker > rodada 3 cliente 2: treino=10.5s (10.5s/epoca), VRAM pico=2634 MiB, RAM pico=5439 MiB, energia GPU=1856 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 3/30; lotes=66
+[RTN] rtn/treino > epoca 3/30, lote 25/66: loss=6.1775 (classification=5.7387, bbox_regression=0.4389), lr=1.54e-03
+[RTN] rtn/treino > epoca 3/30, lote 50/66: loss=1.0548 (classification=0.5176, bbox_regression=0.5371), lr=1.78e-03
+[RTN] rtn/treino > fim da epoca 3/30: loss_medio=1.5700, LOSS_CLASSIFICATION=1.0177, LOSS_BBOX_REGRESSION=0.5522, BOXES=848.0000, lotes=66/66 (nao finitos=0), lr=1.94e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2527 MiB
+[RTN] tracker > rodada 3 cliente 3: treino=10.1s (10.1s/epoca), VRAM pico=2527 MiB, RAM pico=5400 MiB, energia GPU=1910 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 3/30; lotes=62
+[RTN] rtn/treino > epoca 3/30, lote 25/62: loss=1.1546 (classification=0.5883, bbox_regression=0.5663), lr=1.56e-03
+[RTN] rtn/treino > epoca 3/30, lote 50/62: loss=1.4749 (classification=0.9304, bbox_regression=0.5445), lr=1.82e-03
+[RTN] rtn/treino > fim da epoca 3/30: loss_medio=1.6014, LOSS_CLASSIFICATION=1.0411, LOSS_BBOX_REGRESSION=0.5603, BOXES=3237.0000, lotes=62/62 (nao finitos=0), lr=1.94e-03
+[RTN] rtn/treino > memoria CUDA: alocada=452 MiB, pico=2645 MiB
+[RTN] tracker > rodada 3 cliente 4: treino=9.5s (9.5s/epoca), VRAM pico=2645 MiB, RAM pico=5443 MiB, energia GPU=2091 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 3 servidor: agregacao=0.04s, RAM pico=5341 MiB (+116; modelos em memoria=969 MiB), comunicacao acumulada=4.36 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=18, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=4, acertos(IoU 0.1)=2
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=13, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=40, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=21, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=18, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=56, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=10, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=17, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=17, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=11, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=40, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=21, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=27, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=32, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=18, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=22, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 3: PRECISION=0.5012, RECALL=0.6601, F1=0.5698, AP_TESE=0.5413, AP_VOC=0.6772, AP50=0.2437, F1_IOU50=0.3131, THRESHOLD=0.5000, PREDICTIONS=403.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.6500, F1_BEST_THRESHOLD=0.6175
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.4804 -> 0.6772 na rodada 3; limiar escolhido=0.65
+[RTN] fl/srv > rodada 3/30 concluida em 46s; loss_treino=1.5167, F1_val=0.5698, AP_VOC_val=0.6772
+[RTN] fl/srv > ===== rodada 4/30 =====
+[RTN] rtn/treino > inicio da epoca 4/30; lotes=42
+[RTN] rtn/treino > epoca 4/30, lote 25/42: loss=0.8929 (classification=0.3824, bbox_regression=0.5105), lr=1.94e-03
+[RTN] rtn/treino > fim da epoca 4/30: loss_medio=1.0028, LOSS_CLASSIFICATION=0.4704, LOSS_BBOX_REGRESSION=0.5325, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.94e-03
+[RTN] rtn/treino > memoria CUDA: alocada=450 MiB, pico=2550 MiB
+[RTN] tracker > rodada 4 cliente 0: treino=6.4s (6.4s/epoca), VRAM pico=2550 MiB, RAM pico=5711 MiB, energia GPU=1403 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 4/30; lotes=38
+[RTN] rtn/treino > epoca 4/30, lote 25/38: loss=1.1934 (classification=0.6415, bbox_regression=0.5519), lr=1.94e-03
+[RTN] rtn/treino > fim da epoca 4/30: loss_medio=1.2884, LOSS_CLASSIFICATION=0.7433, LOSS_BBOX_REGRESSION=0.5450, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.94e-03
+[RTN] rtn/treino > memoria CUDA: alocada=450 MiB, pico=2593 MiB
+[RTN] tracker > rodada 4 cliente 1: treino=6.1s (6.1s/epoca), VRAM pico=2593 MiB, RAM pico=5689 MiB, energia GPU=1317 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 4/30; lotes=70
+[RTN] rtn/treino > epoca 4/30, lote 25/70: loss=1.3044 (classification=0.7718, bbox_regression=0.5326), lr=1.94e-03
+[RTN] rtn/treino > epoca 4/30, lote 50/70: loss=1.4142 (classification=0.8932, bbox_regression=0.5209), lr=1.94e-03
+[RTN] rtn/treino > fim da epoca 4/30: loss_medio=1.3988, LOSS_CLASSIFICATION=0.8733, LOSS_BBOX_REGRESSION=0.5255, BOXES=5791.0000, lotes=70/70 (nao finitos=0), lr=1.94e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2640 MiB
+[RTN] tracker > rodada 4 cliente 2: treino=11.1s (11.1s/epoca), VRAM pico=2640 MiB, RAM pico=5703 MiB, energia GPU=2397 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 4/30; lotes=66
+[RTN] rtn/treino > epoca 4/30, lote 25/66: loss=1.3860 (classification=0.9800, bbox_regression=0.4061), lr=1.94e-03
+[RTN] rtn/treino > epoca 4/30, lote 50/66: loss=1.7840 (classification=1.4080, bbox_regression=0.3760), lr=1.94e-03
+[RTN] rtn/treino > fim da epoca 4/30: loss_medio=1.5644, LOSS_CLASSIFICATION=1.0640, LOSS_BBOX_REGRESSION=0.5004, BOXES=852.0000, lotes=66/66 (nao finitos=0), lr=1.94e-03
+[RTN] rtn/treino > memoria CUDA: alocada=453 MiB, pico=2523 MiB
+[RTN] tracker > rodada 4 cliente 3: treino=10.0s (10.0s/epoca), VRAM pico=2523 MiB, RAM pico=5721 MiB, energia GPU=2135 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 4/30; lotes=62
+[RTN] rtn/treino > epoca 4/30, lote 25/62: loss=1.2401 (classification=0.6952, bbox_regression=0.5449), lr=1.94e-03
+[RTN] rtn/treino > epoca 4/30, lote 50/62: loss=1.0460 (classification=0.5369, bbox_regression=0.5091), lr=1.94e-03
+[RTN] rtn/treino > fim da epoca 4/30: loss_medio=1.2356, LOSS_CLASSIFICATION=0.7130, LOSS_BBOX_REGRESSION=0.5226, BOXES=3221.0000, lotes=62/62 (nao finitos=0), lr=1.94e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2645 MiB
+[RTN] tracker > rodada 4 cliente 4: treino=9.4s (9.4s/epoca), VRAM pico=2645 MiB, RAM pico=5679 MiB, energia GPU=2053 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 4 servidor: agregacao=0.03s, RAM pico=5345 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=5.81 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=20, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=12, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=11, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=19, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=8, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=32, acertos(IoU 0.1)=20
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=28, acertos(IoU 0.1)=18
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=16, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=13, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=42, acertos(IoU 0.1)=29
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=20, acertos(IoU 0.1)=17
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=23, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=18, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=13, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=41, acertos(IoU 0.1)=22
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=25, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=19, acertos(IoU 0.1)=11
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=31, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=23, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=20, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 4: PRECISION=0.5507, RECALL=0.7810, F1=0.6459, AP_TESE=0.6418, AP_VOC=0.7537, AP50=0.3190, F1_IOU50=0.4081, THRESHOLD=0.5000, PREDICTIONS=434.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.6500, F1_BEST_THRESHOLD=0.6791
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.6772 -> 0.7537 na rodada 4; limiar escolhido=0.65
+[RTN] fl/srv > rodada 4/30 concluida em 47s; loss_treino=1.3268, F1_val=0.6459, AP_VOC_val=0.7537
+[RTN] fl/srv > ===== rodada 5/30 =====
+[RTN] rtn/treino > inicio da epoca 5/30; lotes=42
+[RTN] rtn/treino > epoca 5/30, lote 25/42: loss=0.9698 (classification=0.4671, bbox_regression=0.5028), lr=1.92e-03
+[RTN] rtn/treino > fim da epoca 5/30: loss_medio=0.9768, LOSS_CLASSIFICATION=0.4722, LOSS_BBOX_REGRESSION=0.5045, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.92e-03
+[RTN] rtn/treino > memoria CUDA: alocada=453 MiB, pico=2549 MiB
+[RTN] tracker > rodada 5 cliente 0: treino=6.8s (6.8s/epoca), VRAM pico=2549 MiB, RAM pico=5665 MiB, energia GPU=1470 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 5/30; lotes=38
+[RTN] rtn/treino > epoca 5/30, lote 25/38: loss=1.0434 (classification=0.5283, bbox_regression=0.5151), lr=1.92e-03
+[RTN] rtn/treino > fim da epoca 5/30: loss_medio=1.1964, LOSS_CLASSIFICATION=0.6751, LOSS_BBOX_REGRESSION=0.5213, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.92e-03
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2591 MiB
+[RTN] tracker > rodada 5 cliente 1: treino=5.8s (5.8s/epoca), VRAM pico=2591 MiB, RAM pico=5570 MiB, energia GPU=1285 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 5/30; lotes=70
+[RTN] rtn/treino > epoca 5/30, lote 25/70: loss=1.2368 (classification=0.7258, bbox_regression=0.5110), lr=1.93e-03
+[RTN] rtn/treino > epoca 5/30, lote 50/70: loss=1.1116 (classification=0.6075, bbox_regression=0.5041), lr=1.92e-03
+[RTN] rtn/treino > fim da epoca 5/30: loss_medio=1.2306, LOSS_CLASSIFICATION=0.7221, LOSS_BBOX_REGRESSION=0.5085, BOXES=5773.0000, lotes=70/70 (nao finitos=0), lr=1.92e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2644 MiB
+[RTN] tracker > rodada 5 cliente 2: treino=10.1s (10.1s/epoca), VRAM pico=2644 MiB, RAM pico=5554 MiB, energia GPU=2149 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 5/30; lotes=66
+[RTN] rtn/treino > epoca 5/30, lote 25/66: loss=2.4835 (classification=2.1135, bbox_regression=0.3700), lr=1.93e-03
+[RTN] rtn/treino > epoca 5/30, lote 50/66: loss=0.9288 (classification=0.4084, bbox_regression=0.5203), lr=1.92e-03
+[RTN] rtn/treino > fim da epoca 5/30: loss_medio=1.1699, LOSS_CLASSIFICATION=0.6896, LOSS_BBOX_REGRESSION=0.4803, BOXES=829.0000, lotes=66/66 (nao finitos=0), lr=1.92e-03
+[RTN] rtn/treino > memoria CUDA: alocada=455 MiB, pico=2523 MiB
+[RTN] tracker > rodada 5 cliente 3: treino=9.9s (9.9s/epoca), VRAM pico=2523 MiB, RAM pico=5459 MiB, energia GPU=2154 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 5/30; lotes=62
+[RTN] rtn/treino > epoca 5/30, lote 25/62: loss=1.0313 (classification=0.5115, bbox_regression=0.5199), lr=1.93e-03
+[RTN] rtn/treino > epoca 5/30, lote 50/62: loss=0.9793 (classification=0.4617, bbox_regression=0.5176), lr=1.92e-03
+[RTN] rtn/treino > fim da epoca 5/30: loss_medio=1.0712, LOSS_CLASSIFICATION=0.5736, LOSS_BBOX_REGRESSION=0.4976, BOXES=3201.0000, lotes=62/62 (nao finitos=0), lr=1.92e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2642 MiB
+[RTN] tracker > rodada 5 cliente 4: treino=9.4s (9.4s/epoca), VRAM pico=2642 MiB, RAM pico=5469 MiB, energia GPU=2062 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 5 servidor: agregacao=0.04s, RAM pico=5241 MiB (+46; modelos em memoria=969 MiB), comunicacao acumulada=7.26 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=5, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=26, acertos(IoU 0.1)=17
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=8, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=36, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=25, acertos(IoU 0.1)=18
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=13, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=36, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=28, acertos(IoU 0.1)=22
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=26, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=18, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=16, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=34, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=19, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=21, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=20, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 5: PRECISION=0.6373, RECALL=0.8268, F1=0.7198, AP_TESE=0.7179, AP_VOC=0.8079, AP50=0.3221, F1_IOU50=0.4523, THRESHOLD=0.5000, PREDICTIONS=397.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.7321
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.7537 -> 0.8079 na rodada 5; limiar escolhido=0.55
+[RTN] fl/srv > rodada 5/30 concluida em 46s; loss_treino=1.1376, F1_val=0.7198, AP_VOC_val=0.8079
+[RTN] fl/srv > ===== rodada 6/30 =====
+[RTN] rtn/treino > inicio da epoca 6/30; lotes=42
+[RTN] rtn/treino > epoca 6/30, lote 25/42: loss=0.9151 (classification=0.4472, bbox_regression=0.4678), lr=1.90e-03
+[RTN] rtn/treino > fim da epoca 6/30: loss_medio=0.9405, LOSS_CLASSIFICATION=0.4601, LOSS_BBOX_REGRESSION=0.4803, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.88e-03
+[RTN] rtn/treino > memoria CUDA: alocada=448 MiB, pico=2547 MiB
+[RTN] tracker > rodada 6 cliente 0: treino=6.5s (6.5s/epoca), VRAM pico=2547 MiB, RAM pico=5621 MiB, energia GPU=1406 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 6/30; lotes=38
+[RTN] rtn/treino > epoca 6/30, lote 25/38: loss=1.0501 (classification=0.5569, bbox_regression=0.4931), lr=1.90e-03
+[RTN] rtn/treino > fim da epoca 6/30: loss_medio=1.1104, LOSS_CLASSIFICATION=0.6088, LOSS_BBOX_REGRESSION=0.5016, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.88e-03
+[RTN] rtn/treino > memoria CUDA: alocada=450 MiB, pico=2591 MiB
+[RTN] tracker > rodada 6 cliente 1: treino=6.0s (6.0s/epoca), VRAM pico=2591 MiB, RAM pico=5583 MiB, energia GPU=1306 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 6/30; lotes=70
+[RTN] rtn/treino > epoca 6/30, lote 25/70: loss=1.0436 (classification=0.5399, bbox_regression=0.5037), lr=1.91e-03
+[RTN] rtn/treino > epoca 6/30, lote 50/70: loss=1.0703 (classification=0.5988, bbox_regression=0.4714), lr=1.89e-03
+[RTN] rtn/treino > fim da epoca 6/30: loss_medio=1.1000, LOSS_CLASSIFICATION=0.6154, LOSS_BBOX_REGRESSION=0.4846, BOXES=5801.0000, lotes=70/70 (nao finitos=0), lr=1.88e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2639 MiB
+[RTN] tracker > rodada 6 cliente 2: treino=10.0s (10.0s/epoca), VRAM pico=2639 MiB, RAM pico=5631 MiB, energia GPU=2146 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 6/30; lotes=66
+[RTN] rtn/treino > epoca 6/30, lote 25/66: loss=0.8572 (classification=0.5079, bbox_regression=0.3493), lr=1.90e-03
+[RTN] rtn/treino > epoca 6/30, lote 50/66: loss=0.9556 (classification=0.4797, bbox_regression=0.4758), lr=1.89e-03
+[RTN] rtn/treino > fim da epoca 6/30: loss_medio=0.9722, LOSS_CLASSIFICATION=0.5247, LOSS_BBOX_REGRESSION=0.4474, BOXES=836.0000, lotes=66/66 (nao finitos=0), lr=1.88e-03
+[RTN] rtn/treino > memoria CUDA: alocada=452 MiB, pico=2529 MiB
+[RTN] tracker > rodada 6 cliente 3: treino=9.6s (9.6s/epoca), VRAM pico=2529 MiB, RAM pico=5594 MiB, energia GPU=2124 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 6/30; lotes=62
+[RTN] rtn/treino > epoca 6/30, lote 25/62: loss=0.9898 (classification=0.5040, bbox_regression=0.4859), lr=1.90e-03
+[RTN] rtn/treino > epoca 6/30, lote 50/62: loss=1.4253 (classification=0.9517, bbox_regression=0.4736), lr=1.89e-03
+[RTN] rtn/treino > fim da epoca 6/30: loss_medio=1.0682, LOSS_CLASSIFICATION=0.5921, LOSS_BBOX_REGRESSION=0.4761, BOXES=3195.0000, lotes=62/62 (nao finitos=0), lr=1.88e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2647 MiB
+[RTN] tracker > rodada 6 cliente 4: treino=9.5s (9.4s/epoca), VRAM pico=2647 MiB, RAM pico=5620 MiB, energia GPU=2051 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 6 servidor: agregacao=0.04s, RAM pico=5247 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=8.71 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=6, acertos(IoU 0.1)=3
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=36, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=42, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=22, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=9, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=31, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=32, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=18, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=12, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=10, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=25, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=16, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=14, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=18, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=19, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 6: PRECISION=0.7214, RECALL=0.8464, F1=0.7789, AP_TESE=0.7586, AP_VOC=0.8466, AP50=0.4502, F1_IOU50=0.5474, THRESHOLD=0.5000, PREDICTIONS=359.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8053
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.8079 -> 0.8466 na rodada 6; limiar escolhido=0.55
+[RTN] fl/srv > rodada 6/30 concluida em 45s; loss_treino=1.0399, F1_val=0.7789, AP_VOC_val=0.8466
+[RTN] fl/srv > ===== rodada 7/30 =====
+[RTN] rtn/treino > inicio da epoca 7/30; lotes=42
+[RTN] rtn/treino > epoca 7/30, lote 25/42: loss=0.8110 (classification=0.3643, bbox_regression=0.4467), lr=1.86e-03
+[RTN] rtn/treino > fim da epoca 7/30: loss_medio=0.8535, LOSS_CLASSIFICATION=0.3992, LOSS_BBOX_REGRESSION=0.4543, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.84e-03
+[RTN] rtn/treino > memoria CUDA: alocada=453 MiB, pico=2551 MiB
+[RTN] tracker > rodada 7 cliente 0: treino=6.5s (6.5s/epoca), VRAM pico=2551 MiB, RAM pico=5582 MiB, energia GPU=1406 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 7/30; lotes=38
+[RTN] rtn/treino > epoca 7/30, lote 25/38: loss=0.9930 (classification=0.5165, bbox_regression=0.4766), lr=1.86e-03
+[RTN] rtn/treino > fim da epoca 7/30: loss_medio=1.0773, LOSS_CLASSIFICATION=0.5982, LOSS_BBOX_REGRESSION=0.4791, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.84e-03
+[RTN] rtn/treino > memoria CUDA: alocada=447 MiB, pico=2587 MiB
+[RTN] tracker > rodada 7 cliente 1: treino=5.9s (5.9s/epoca), VRAM pico=2587 MiB, RAM pico=5543 MiB, energia GPU=1280 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 7/30; lotes=70
+[RTN] rtn/treino > epoca 7/30, lote 25/70: loss=1.0269 (classification=0.5588, bbox_regression=0.4682), lr=1.87e-03
+[RTN] rtn/treino > epoca 7/30, lote 50/70: loss=0.9387 (classification=0.4880, bbox_regression=0.4507), lr=1.85e-03
+[RTN] rtn/treino > fim da epoca 7/30: loss_medio=1.0320, LOSS_CLASSIFICATION=0.5621, LOSS_BBOX_REGRESSION=0.4700, BOXES=5782.0000, lotes=70/70 (nao finitos=0), lr=1.84e-03
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2635 MiB
+[RTN] tracker > rodada 7 cliente 2: treino=10.2s (10.2s/epoca), VRAM pico=2635 MiB, RAM pico=5566 MiB, energia GPU=2177 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 7/30; lotes=66
+[RTN] rtn/treino > epoca 7/30, lote 25/66: loss=1.0275 (classification=0.5776, bbox_regression=0.4499), lr=1.87e-03
+[RTN] rtn/treino > epoca 7/30, lote 50/66: loss=1.1507 (classification=0.7435, bbox_regression=0.4072), lr=1.85e-03
+[RTN] rtn/treino > fim da epoca 7/30: loss_medio=0.9146, LOSS_CLASSIFICATION=0.4901, LOSS_BBOX_REGRESSION=0.4245, BOXES=862.0000, lotes=66/66 (nao finitos=0), lr=1.84e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2528 MiB
+[RTN] tracker > rodada 7 cliente 3: treino=10.0s (9.9s/epoca), VRAM pico=2528 MiB, RAM pico=5478 MiB, energia GPU=2186 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 7/30; lotes=62
+[RTN] rtn/treino > epoca 7/30, lote 25/62: loss=0.9199 (classification=0.4370, bbox_regression=0.4829), lr=1.87e-03
+[RTN] rtn/treino > epoca 7/30, lote 50/62: loss=0.9296 (classification=0.5233, bbox_regression=0.4063), lr=1.85e-03
+[RTN] rtn/treino > fim da epoca 7/30: loss_medio=0.9205, LOSS_CLASSIFICATION=0.4725, LOSS_BBOX_REGRESSION=0.4480, BOXES=3216.0000, lotes=62/62 (nao finitos=0), lr=1.84e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2642 MiB
+[RTN] tracker > rodada 7 cliente 4: treino=9.2s (9.2s/epoca), VRAM pico=2642 MiB, RAM pico=5527 MiB, energia GPU=2035 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 7 servidor: agregacao=0.04s, RAM pico=5298 MiB (+88; modelos em memoria=969 MiB), comunicacao acumulada=10.16 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=11
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=2, acertos(IoU 0.1)=2
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=4, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=29, acertos(IoU 0.1)=20
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=37, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=23, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=8, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=31, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=32, acertos(IoU 0.1)=25
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=18, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=14, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=9, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=24, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=15, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=18, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=20, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=21, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 7: PRECISION=0.7370, RECALL=0.8333, F1=0.7822, AP_TESE=0.7595, AP_VOC=0.8487, AP50=0.4209, F1_IOU50=0.5429, THRESHOLD=0.5000, PREDICTIONS=346.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8079
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.8466 -> 0.8487 na rodada 7; limiar escolhido=0.55
+[RTN] fl/srv > rodada 7/30 concluida em 45s; loss_treino=0.9585, F1_val=0.7822, AP_VOC_val=0.8487
+[RTN] fl/srv > ===== rodada 8/30 =====
+[RTN] rtn/treino > inicio da epoca 8/30; lotes=42
+[RTN] rtn/treino > epoca 8/30, lote 25/42: loss=0.8403 (classification=0.4120, bbox_regression=0.4283), lr=1.81e-03
+[RTN] rtn/treino > fim da epoca 8/30: loss_medio=0.8186, LOSS_CLASSIFICATION=0.3881, LOSS_BBOX_REGRESSION=0.4304, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.78e-03
+[RTN] rtn/treino > memoria CUDA: alocada=453 MiB, pico=2550 MiB
+[RTN] tracker > rodada 8 cliente 0: treino=6.6s (6.6s/epoca), VRAM pico=2550 MiB, RAM pico=5665 MiB, energia GPU=1439 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 8/30; lotes=38
+[RTN] rtn/treino > epoca 8/30, lote 25/38: loss=0.9962 (classification=0.5447, bbox_regression=0.4516), lr=1.80e-03
+[RTN] rtn/treino > fim da epoca 8/30: loss_medio=1.0233, LOSS_CLASSIFICATION=0.5655, LOSS_BBOX_REGRESSION=0.4578, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.78e-03
+[RTN] rtn/treino > memoria CUDA: alocada=447 MiB, pico=2586 MiB
+[RTN] tracker > rodada 8 cliente 1: treino=5.8s (5.8s/epoca), VRAM pico=2586 MiB, RAM pico=5588 MiB, energia GPU=1276 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 8/30; lotes=70
+[RTN] rtn/treino > epoca 8/30, lote 25/70: loss=0.9806 (classification=0.5275, bbox_regression=0.4531), lr=1.82e-03
+[RTN] rtn/treino > epoca 8/30, lote 50/70: loss=0.9190 (classification=0.4708, bbox_regression=0.4482), lr=1.80e-03
+[RTN] rtn/treino > fim da epoca 8/30: loss_medio=1.0302, LOSS_CLASSIFICATION=0.5795, LOSS_BBOX_REGRESSION=0.4507, BOXES=5781.0000, lotes=70/70 (nao finitos=0), lr=1.78e-03
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2636 MiB
+[RTN] tracker > rodada 8 cliente 2: treino=10.4s (10.4s/epoca), VRAM pico=2636 MiB, RAM pico=5636 MiB, energia GPU=2227 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 8/30; lotes=66
+[RTN] rtn/treino > epoca 8/30, lote 25/66: loss=0.9941 (classification=0.5511, bbox_regression=0.4430), lr=1.82e-03
+[RTN] rtn/treino > epoca 8/30, lote 50/66: loss=0.7416 (classification=0.3492, bbox_regression=0.3924), lr=1.80e-03
+[RTN] rtn/treino > fim da epoca 8/30: loss_medio=0.9481, LOSS_CLASSIFICATION=0.5530, LOSS_BBOX_REGRESSION=0.3951, BOXES=896.0000, lotes=66/66 (nao finitos=0), lr=1.78e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2526 MiB
+[RTN] tracker > rodada 8 cliente 3: treino=9.5s (9.5s/epoca), VRAM pico=2526 MiB, RAM pico=5601 MiB, energia GPU=2101 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 8/30; lotes=62
+[RTN] rtn/treino > epoca 8/30, lote 25/62: loss=0.9097 (classification=0.4802, bbox_regression=0.4296), lr=1.82e-03
+[RTN] rtn/treino > epoca 8/30, lote 50/62: loss=0.8370 (classification=0.4168, bbox_regression=0.4202), lr=1.80e-03
+[RTN] rtn/treino > fim da epoca 8/30: loss_medio=0.9233, LOSS_CLASSIFICATION=0.5012, LOSS_BBOX_REGRESSION=0.4221, BOXES=3217.0000, lotes=62/62 (nao finitos=0), lr=1.78e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2652 MiB
+[RTN] tracker > rodada 8 cliente 4: treino=9.1s (9.1s/epoca), VRAM pico=2652 MiB, RAM pico=5607 MiB, energia GPU=2011 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 8 servidor: agregacao=0.04s, RAM pico=5301 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=11.62 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=11, acertos(IoU 0.1)=10
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=4, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=6, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=34, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=41, acertos(IoU 0.1)=28
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=25, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=8, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=32, acertos(IoU 0.1)=28
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=30, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=22, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=16, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=12, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=24, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=16, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=13, acertos(IoU 0.1)=11
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 8: PRECISION=0.7365, RECALL=0.8497, F1=0.7891, AP_TESE=0.7669, AP_VOC=0.8572, AP50=0.4548, F1_IOU50=0.5675, THRESHOLD=0.5000, PREDICTIONS=353.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.7955
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.8487 -> 0.8572 na rodada 8; limiar escolhido=0.55
+[RTN] fl/srv > rodada 8/30 concluida em 45s; loss_treino=0.9540, F1_val=0.7891, AP_VOC_val=0.8572
+[RTN] fl/srv > ===== rodada 9/30 =====
+[RTN] rtn/treino > inicio da epoca 9/30; lotes=42
+[RTN] rtn/treino > epoca 9/30, lote 25/42: loss=0.8115 (classification=0.3964, bbox_regression=0.4151), lr=1.74e-03
+[RTN] rtn/treino > fim da epoca 9/30: loss_medio=0.7959, LOSS_CLASSIFICATION=0.3822, LOSS_BBOX_REGRESSION=0.4136, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.72e-03
+[RTN] rtn/treino > memoria CUDA: alocada=453 MiB, pico=2549 MiB
+[RTN] tracker > rodada 9 cliente 0: treino=6.7s (6.6s/epoca), VRAM pico=2549 MiB, RAM pico=5663 MiB, energia GPU=1427 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 9/30; lotes=38
+[RTN] rtn/treino > epoca 9/30, lote 25/38: loss=0.8255 (classification=0.3962, bbox_regression=0.4293), lr=1.74e-03
+[RTN] rtn/treino > fim da epoca 9/30: loss_medio=0.9769, LOSS_CLASSIFICATION=0.5366, LOSS_BBOX_REGRESSION=0.4403, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.72e-03
+[RTN] rtn/treino > memoria CUDA: alocada=447 MiB, pico=2585 MiB
+[RTN] tracker > rodada 9 cliente 1: treino=6.2s (6.2s/epoca), VRAM pico=2585 MiB, RAM pico=5651 MiB, energia GPU=1314 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 9/30; lotes=70
+[RTN] rtn/treino > epoca 9/30, lote 25/70: loss=1.0476 (classification=0.6042, bbox_regression=0.4434), lr=1.76e-03
+[RTN] rtn/treino > epoca 9/30, lote 50/70: loss=0.7407 (classification=0.3356, bbox_regression=0.4052), lr=1.74e-03
+[RTN] rtn/treino > fim da epoca 9/30: loss_medio=0.9451, LOSS_CLASSIFICATION=0.5067, LOSS_BBOX_REGRESSION=0.4385, BOXES=5769.0000, lotes=70/70 (nao finitos=0), lr=1.72e-03
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2640 MiB
+[RTN] tracker > rodada 9 cliente 2: treino=10.9s (10.9s/epoca), VRAM pico=2640 MiB, RAM pico=5600 MiB, energia GPU=2347 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 9/30; lotes=66
+[RTN] rtn/treino > epoca 9/30, lote 25/66: loss=0.6117 (classification=0.3444, bbox_regression=0.2673), lr=1.76e-03
+[RTN] rtn/treino > epoca 9/30, lote 50/66: loss=0.8229 (classification=0.4473, bbox_regression=0.3756), lr=1.73e-03
+[RTN] rtn/treino > fim da epoca 9/30: loss_medio=0.9464, LOSS_CLASSIFICATION=0.5682, LOSS_BBOX_REGRESSION=0.3782, BOXES=871.0000, lotes=66/66 (nao finitos=0), lr=1.72e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2520 MiB
+[RTN] tracker > rodada 9 cliente 3: treino=10.0s (10.0s/epoca), VRAM pico=2520 MiB, RAM pico=5572 MiB, energia GPU=2206 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 9/30; lotes=62
+[RTN] rtn/treino > epoca 9/30, lote 25/62: loss=0.8163 (classification=0.4015, bbox_regression=0.4148), lr=1.76e-03
+[RTN] rtn/treino > epoca 9/30, lote 50/62: loss=0.7772 (classification=0.3966, bbox_regression=0.3805), lr=1.73e-03
+[RTN] rtn/treino > fim da epoca 9/30: loss_medio=0.9128, LOSS_CLASSIFICATION=0.5085, LOSS_BBOX_REGRESSION=0.4043, BOXES=3211.0000, lotes=62/62 (nao finitos=0), lr=1.72e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2651 MiB
+[RTN] tracker > rodada 9 cliente 4: treino=9.4s (9.4s/epoca), VRAM pico=2651 MiB, RAM pico=5560 MiB, energia GPU=2065 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 9 servidor: agregacao=0.04s, RAM pico=5302 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=13.07 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=12, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=2, acertos(IoU 0.1)=2
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=30, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=35, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=18, acertos(IoU 0.1)=17
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=6, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=6, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=26, acertos(IoU 0.1)=25
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=28, acertos(IoU 0.1)=23
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=11, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=5, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=11, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 9: PRECISION=0.8283, RECALL=0.8039, F1=0.8159, AP_TESE=0.7492, AP_VOC=0.8741, AP50=0.5306, F1_IOU50=0.6235, THRESHOLD=0.5000, PREDICTIONS=297.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5000, F1_BEST_THRESHOLD=0.8159
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.8572 -> 0.8741 na rodada 9; limiar escolhido=0.50
+[RTN] fl/srv > rodada 9/30 concluida em 47s; loss_treino=0.9200, F1_val=0.8159, AP_VOC_val=0.8741
+[RTN] fl/srv > ===== rodada 10/30 =====
+[RTN] rtn/treino > inicio da epoca 10/30; lotes=42
+[RTN] rtn/treino > epoca 10/30, lote 25/42: loss=0.7554 (classification=0.3400, bbox_regression=0.4154), lr=1.67e-03
+[RTN] rtn/treino > fim da epoca 10/30: loss_medio=0.7814, LOSS_CLASSIFICATION=0.3776, LOSS_BBOX_REGRESSION=0.4038, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.64e-03
+[RTN] rtn/treino > memoria CUDA: alocada=453 MiB, pico=2550 MiB
+[RTN] tracker > rodada 10 cliente 0: treino=6.3s (6.3s/epoca), VRAM pico=2550 MiB, RAM pico=5719 MiB, energia GPU=1392 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 10/30; lotes=38
+[RTN] rtn/treino > epoca 10/30, lote 25/38: loss=1.0399 (classification=0.6056, bbox_regression=0.4343), lr=1.67e-03
+[RTN] rtn/treino > fim da epoca 10/30: loss_medio=0.9734, LOSS_CLASSIFICATION=0.5483, LOSS_BBOX_REGRESSION=0.4251, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.64e-03
+[RTN] rtn/treino > memoria CUDA: alocada=447 MiB, pico=2586 MiB
+[RTN] tracker > rodada 10 cliente 1: treino=6.0s (6.0s/epoca), VRAM pico=2586 MiB, RAM pico=5630 MiB, energia GPU=1255 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 10/30; lotes=70
+[RTN] rtn/treino > epoca 10/30, lote 25/70: loss=1.0734 (classification=0.6094, bbox_regression=0.4640), lr=1.69e-03
+[RTN] rtn/treino > epoca 10/30, lote 50/70: loss=0.8694 (classification=0.4603, bbox_regression=0.4091), lr=1.66e-03
+[RTN] rtn/treino > fim da epoca 10/30: loss_medio=0.9653, LOSS_CLASSIFICATION=0.5427, LOSS_BBOX_REGRESSION=0.4226, BOXES=5740.0000, lotes=70/70 (nao finitos=0), lr=1.64e-03
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2642 MiB
+[RTN] tracker > rodada 10 cliente 2: treino=10.5s (10.5s/epoca), VRAM pico=2642 MiB, RAM pico=5629 MiB, energia GPU=2292 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 10/30; lotes=66
+[RTN] rtn/treino > epoca 10/30, lote 25/66: loss=0.9046 (classification=0.5389, bbox_regression=0.3657), lr=1.69e-03
+[RTN] rtn/treino > epoca 10/30, lote 50/66: loss=0.6722 (classification=0.3681, bbox_regression=0.3041), lr=1.66e-03
+[RTN] rtn/treino > fim da epoca 10/30: loss_medio=0.8356, LOSS_CLASSIFICATION=0.4768, LOSS_BBOX_REGRESSION=0.3588, BOXES=834.0000, lotes=66/66 (nao finitos=0), lr=1.64e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2529 MiB
+[RTN] tracker > rodada 10 cliente 3: treino=10.0s (10.0s/epoca), VRAM pico=2529 MiB, RAM pico=5575 MiB, energia GPU=2166 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 10/30; lotes=62
+[RTN] rtn/treino > epoca 10/30, lote 25/62: loss=0.6768 (classification=0.2920, bbox_regression=0.3849), lr=1.69e-03
+[RTN] rtn/treino > epoca 10/30, lote 50/62: loss=0.8293 (classification=0.4183, bbox_regression=0.4110), lr=1.66e-03
+[RTN] rtn/treino > fim da epoca 10/30: loss_medio=0.9059, LOSS_CLASSIFICATION=0.5128, LOSS_BBOX_REGRESSION=0.3930, BOXES=3205.0000, lotes=62/62 (nao finitos=0), lr=1.64e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2652 MiB
+[RTN] tracker > rodada 10 cliente 4: treino=9.4s (9.4s/epoca), VRAM pico=2652 MiB, RAM pico=5639 MiB, energia GPU=2051 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 10 servidor: agregacao=0.05s, RAM pico=5304 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=14.52 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=8, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=10, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=33, acertos(IoU 0.1)=20
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=50, acertos(IoU 0.1)=34
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=23, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=9, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=33, acertos(IoU 0.1)=28
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=34, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=11, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=5, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=11, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=20, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 10: PRECISION=0.7690, RECALL=0.8922, F1=0.8260, AP_TESE=0.8250, AP_VOC=0.8970, AP50=0.5845, F1_IOU50=0.6445, THRESHOLD=0.5000, PREDICTIONS=355.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8411
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.8741 -> 0.8970 na rodada 10; limiar escolhido=0.55
+[RTN] fl/srv > rodada 10/30 concluida em 45s; loss_treino=0.8946, F1_val=0.8260, AP_VOC_val=0.8970
+[RTN] fl/srv > ===== rodada 11/30 =====
+[RTN] rtn/treino > inicio da epoca 11/30; lotes=42
+[RTN] rtn/treino > epoca 11/30, lote 25/42: loss=0.7587 (classification=0.3563, bbox_regression=0.4024), lr=1.59e-03
+[RTN] rtn/treino > fim da epoca 11/30: loss_medio=0.7625, LOSS_CLASSIFICATION=0.3701, LOSS_BBOX_REGRESSION=0.3924, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.55e-03
+[RTN] rtn/treino > memoria CUDA: alocada=453 MiB, pico=2550 MiB
+[RTN] tracker > rodada 11 cliente 0: treino=6.5s (6.5s/epoca), VRAM pico=2550 MiB, RAM pico=5602 MiB, energia GPU=1391 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 11/30; lotes=38
+[RTN] rtn/treino > epoca 11/30, lote 25/38: loss=1.2293 (classification=0.8035, bbox_regression=0.4258), lr=1.58e-03
+[RTN] rtn/treino > fim da epoca 11/30: loss_medio=0.9410, LOSS_CLASSIFICATION=0.5296, LOSS_BBOX_REGRESSION=0.4115, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.55e-03
+[RTN] rtn/treino > memoria CUDA: alocada=447 MiB, pico=2586 MiB
+[RTN] tracker > rodada 11 cliente 1: treino=6.1s (6.1s/epoca), VRAM pico=2586 MiB, RAM pico=5545 MiB, energia GPU=1267 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 11/30; lotes=70
+[RTN] rtn/treino > epoca 11/30, lote 25/70: loss=0.8368 (classification=0.4273, bbox_regression=0.4094), lr=1.61e-03
+[RTN] rtn/treino > epoca 11/30, lote 50/70: loss=0.8268 (classification=0.4219, bbox_regression=0.4049), lr=1.58e-03
+[RTN] rtn/treino > fim da epoca 11/30: loss_medio=0.9187, LOSS_CLASSIFICATION=0.4994, LOSS_BBOX_REGRESSION=0.4193, BOXES=5776.0000, lotes=70/70 (nao finitos=0), lr=1.55e-03
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2641 MiB
+[RTN] tracker > rodada 11 cliente 2: treino=10.5s (10.5s/epoca), VRAM pico=2641 MiB, RAM pico=5560 MiB, energia GPU=2296 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 11/30; lotes=66
+[RTN] rtn/treino > epoca 11/30, lote 25/66: loss=0.8732 (classification=0.4705, bbox_regression=0.4027), lr=1.61e-03
+[RTN] rtn/treino > epoca 11/30, lote 50/66: loss=0.6853 (classification=0.3521, bbox_regression=0.3332), lr=1.58e-03
+[RTN] rtn/treino > fim da epoca 11/30: loss_medio=0.7597, LOSS_CLASSIFICATION=0.3970, LOSS_BBOX_REGRESSION=0.3628, BOXES=826.0000, lotes=66/66 (nao finitos=0), lr=1.55e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2523 MiB
+[RTN] tracker > rodada 11 cliente 3: treino=9.5s (9.5s/epoca), VRAM pico=2523 MiB, RAM pico=5551 MiB, energia GPU=2090 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 11/30; lotes=62
+[RTN] rtn/treino > epoca 11/30, lote 25/62: loss=0.6332 (classification=0.2596, bbox_regression=0.3735), lr=1.61e-03
+[RTN] rtn/treino > epoca 11/30, lote 50/62: loss=0.6978 (classification=0.3032, bbox_regression=0.3946), lr=1.57e-03
+[RTN] rtn/treino > fim da epoca 11/30: loss_medio=0.8711, LOSS_CLASSIFICATION=0.4868, LOSS_BBOX_REGRESSION=0.3842, BOXES=3207.0000, lotes=62/62 (nao finitos=0), lr=1.55e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2645 MiB
+[RTN] tracker > rodada 11 cliente 4: treino=9.5s (9.5s/epoca), VRAM pico=2645 MiB, RAM pico=5491 MiB, energia GPU=2065 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 11 servidor: agregacao=0.05s, RAM pico=5267 MiB (+52; modelos em memoria=969 MiB), comunicacao acumulada=15.97 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=3, acertos(IoU 0.1)=3
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=9, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=36, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=50, acertos(IoU 0.1)=32
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=25, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=12, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=10, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=35, acertos(IoU 0.1)=29
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=34, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=19, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=11, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=7, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=22, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=12, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=21, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 11: PRECISION=0.7285, RECALL=0.8856, F1=0.7994, AP_TESE=0.8061, AP_VOC=0.8794, AP50=0.5878, F1_IOU50=0.6490, THRESHOLD=0.5000, PREDICTIONS=372.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.6000, F1_BEST_THRESHOLD=0.8264
+[RTN] fl/ckpt > sem melhora: AP atual=0.8794, melhor=0.8970 (rodada 10)
+[RTN] fl/srv > rodada 11/30 concluida em 45s; loss_treino=0.8498, F1_val=0.7994, AP_VOC_val=0.8794
+[RTN] fl/srv > ===== rodada 12/30 =====
+[RTN] rtn/treino > inicio da epoca 12/30; lotes=42
+[RTN] rtn/treino > epoca 12/30, lote 25/42: loss=0.8007 (classification=0.4003, bbox_regression=0.4003), lr=1.50e-03
+[RTN] rtn/treino > fim da epoca 12/30: loss_medio=0.7611, LOSS_CLASSIFICATION=0.3726, LOSS_BBOX_REGRESSION=0.3885, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.46e-03
+[RTN] rtn/treino > memoria CUDA: alocada=453 MiB, pico=2550 MiB
+[RTN] tracker > rodada 12 cliente 0: treino=6.4s (6.4s/epoca), VRAM pico=2550 MiB, RAM pico=5633 MiB, energia GPU=1355 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 12/30; lotes=38
+[RTN] rtn/treino > epoca 12/30, lote 25/38: loss=0.8494 (classification=0.4432, bbox_regression=0.4062), lr=1.49e-03
+[RTN] rtn/treino > fim da epoca 12/30: loss_medio=0.9292, LOSS_CLASSIFICATION=0.5249, LOSS_BBOX_REGRESSION=0.4043, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.46e-03
+[RTN] rtn/treino > memoria CUDA: alocada=447 MiB, pico=2587 MiB
+[RTN] tracker > rodada 12 cliente 1: treino=5.9s (5.9s/epoca), VRAM pico=2587 MiB, RAM pico=5518 MiB, energia GPU=1239 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 12/30; lotes=70
+[RTN] rtn/treino > epoca 12/30, lote 25/70: loss=0.9095 (classification=0.5209, bbox_regression=0.3886), lr=1.52e-03
+[RTN] rtn/treino > epoca 12/30, lote 50/70: loss=0.7920 (classification=0.4308, bbox_regression=0.3612), lr=1.49e-03
+[RTN] rtn/treino > fim da epoca 12/30: loss_medio=0.9328, LOSS_CLASSIFICATION=0.5193, LOSS_BBOX_REGRESSION=0.4135, BOXES=5745.0000, lotes=70/70 (nao finitos=0), lr=1.46e-03
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2638 MiB
+[RTN] tracker > rodada 12 cliente 2: treino=10.4s (10.4s/epoca), VRAM pico=2638 MiB, RAM pico=5618 MiB, energia GPU=2271 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 12/30; lotes=66
+[RTN] rtn/treino > epoca 12/30, lote 25/66: loss=0.8668 (classification=0.4995, bbox_regression=0.3673), lr=1.52e-03
+[RTN] rtn/treino > epoca 12/30, lote 50/66: loss=0.5331 (classification=0.2196, bbox_regression=0.3134), lr=1.48e-03
+[RTN] rtn/treino > fim da epoca 12/30: loss_medio=0.7446, LOSS_CLASSIFICATION=0.4088, LOSS_BBOX_REGRESSION=0.3359, BOXES=809.0000, lotes=66/66 (nao finitos=0), lr=1.46e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2524 MiB
+[RTN] tracker > rodada 12 cliente 3: treino=9.5s (9.5s/epoca), VRAM pico=2524 MiB, RAM pico=5568 MiB, energia GPU=2090 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 12/30; lotes=62
+[RTN] rtn/treino > epoca 12/30, lote 25/62: loss=0.6844 (classification=0.3034, bbox_regression=0.3810), lr=1.52e-03
+[RTN] rtn/treino > epoca 12/30, lote 50/62: loss=0.6050 (classification=0.2720, bbox_regression=0.3330), lr=1.48e-03
+[RTN] rtn/treino > fim da epoca 12/30: loss_medio=0.7809, LOSS_CLASSIFICATION=0.4030, LOSS_BBOX_REGRESSION=0.3779, BOXES=3187.0000, lotes=62/62 (nao finitos=0), lr=1.46e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2647 MiB
+[RTN] tracker > rodada 12 cliente 4: treino=9.2s (9.2s/epoca), VRAM pico=2647 MiB, RAM pico=5627 MiB, energia GPU=2028 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 12 servidor: agregacao=0.04s, RAM pico=5269 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=17.42 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=10, acertos(IoU 0.1)=10
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=4, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=7, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=39, acertos(IoU 0.1)=23
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=49, acertos(IoU 0.1)=32
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=24, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=10, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=10, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=31, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=35, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=18, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=11, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=5, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=22, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=11, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=13, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=17, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 12: PRECISION=0.7664, RECALL=0.8791, F1=0.8189, AP_TESE=0.8051, AP_VOC=0.8792, AP50=0.5603, F1_IOU50=0.6362, THRESHOLD=0.5000, PREDICTIONS=351.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8256
+[RTN] fl/ckpt > sem melhora: AP atual=0.8792, melhor=0.8970 (rodada 10)
+[RTN] fl/srv > rodada 12/30 concluida em 44s; loss_treino=0.8278, F1_val=0.8189, AP_VOC_val=0.8792
+[RTN] fl/srv > ===== rodada 13/30 =====
+[RTN] rtn/treino > inicio da epoca 13/30; lotes=42
+[RTN] rtn/treino > epoca 13/30, lote 25/42: loss=0.7478 (classification=0.3630, bbox_regression=0.3847), lr=1.40e-03
+[RTN] rtn/treino > fim da epoca 13/30: loss_medio=0.7474, LOSS_CLASSIFICATION=0.3649, LOSS_BBOX_REGRESSION=0.3825, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.36e-03
+[RTN] rtn/treino > memoria CUDA: alocada=453 MiB, pico=2550 MiB
+[RTN] tracker > rodada 13 cliente 0: treino=6.5s (6.5s/epoca), VRAM pico=2550 MiB, RAM pico=5627 MiB, energia GPU=1361 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 13/30; lotes=38
+[RTN] rtn/treino > epoca 13/30, lote 25/38: loss=0.9332 (classification=0.5312, bbox_regression=0.4019), lr=1.40e-03
+[RTN] rtn/treino > fim da epoca 13/30: loss_medio=0.9347, LOSS_CLASSIFICATION=0.5382, LOSS_BBOX_REGRESSION=0.3965, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.36e-03
+[RTN] rtn/treino > memoria CUDA: alocada=447 MiB, pico=2587 MiB
+[RTN] tracker > rodada 13 cliente 1: treino=6.1s (6.1s/epoca), VRAM pico=2587 MiB, RAM pico=5609 MiB, energia GPU=1302 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 13/30; lotes=70
+[RTN] rtn/treino > epoca 13/30, lote 25/70: loss=0.7909 (classification=0.3937, bbox_regression=0.3972), lr=1.43e-03
+[RTN] rtn/treino > epoca 13/30, lote 50/70: loss=0.9071 (classification=0.5044, bbox_regression=0.4028), lr=1.39e-03
+[RTN] rtn/treino > fim da epoca 13/30: loss_medio=0.8774, LOSS_CLASSIFICATION=0.4760, LOSS_BBOX_REGRESSION=0.4014, BOXES=5762.0000, lotes=70/70 (nao finitos=0), lr=1.36e-03
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2634 MiB
+[RTN] tracker > rodada 13 cliente 2: treino=10.8s (10.8s/epoca), VRAM pico=2634 MiB, RAM pico=5581 MiB, energia GPU=2347 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 13/30; lotes=66
+[RTN] rtn/treino > epoca 13/30, lote 25/66: loss=2.3660 (classification=2.1124, bbox_regression=0.2536), lr=1.42e-03
+[RTN] rtn/treino > epoca 13/30, lote 50/66: loss=0.7304 (classification=0.3402, bbox_regression=0.3902), lr=1.39e-03
+[RTN] rtn/treino > fim da epoca 13/30: loss_medio=0.8969, LOSS_CLASSIFICATION=0.5540, LOSS_BBOX_REGRESSION=0.3429, BOXES=887.0000, lotes=66/66 (nao finitos=0), lr=1.36e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2529 MiB
+[RTN] tracker > rodada 13 cliente 3: treino=9.7s (9.7s/epoca), VRAM pico=2529 MiB, RAM pico=5513 MiB, energia GPU=2123 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 13/30; lotes=62
+[RTN] rtn/treino > epoca 13/30, lote 25/62: loss=0.8334 (classification=0.4636, bbox_regression=0.3698), lr=1.42e-03
+[RTN] rtn/treino > epoca 13/30, lote 50/62: loss=0.6344 (classification=0.2963, bbox_regression=0.3381), lr=1.38e-03
+[RTN] rtn/treino > fim da epoca 13/30: loss_medio=0.7994, LOSS_CLASSIFICATION=0.4243, LOSS_BBOX_REGRESSION=0.3751, BOXES=3192.0000, lotes=62/62 (nao finitos=0), lr=1.36e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2648 MiB
+[RTN] tracker > rodada 13 cliente 4: treino=9.4s (9.4s/epoca), VRAM pico=2648 MiB, RAM pico=5592 MiB, energia GPU=2054 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 13 servidor: agregacao=0.04s, RAM pico=5286 MiB (+12; modelos em memoria=969 MiB), comunicacao acumulada=18.88 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=7, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=36, acertos(IoU 0.1)=23
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=47, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=23, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=8, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=33, acertos(IoU 0.1)=29
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=31, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=12, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=3, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=12, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=23, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 13: PRECISION=0.7797, RECALL=0.9020, F1=0.8364, AP_TESE=0.8221, AP_VOC=0.8843, AP50=0.5831, F1_IOU50=0.6636, THRESHOLD=0.5000, PREDICTIONS=354.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5000, F1_BEST_THRESHOLD=0.8364
+[RTN] fl/ckpt > sem melhora: AP atual=0.8843, melhor=0.8970 (rodada 10)
+[RTN] fl/srv > rodada 13/30 concluida em 45s; loss_treino=0.8528, F1_val=0.8364, AP_VOC_val=0.8843
+[RTN] fl/srv > ===== rodada 14/30 =====
+[RTN] rtn/treino > inicio da epoca 14/30; lotes=42
+[RTN] rtn/treino > epoca 14/30, lote 25/42: loss=0.7126 (classification=0.3356, bbox_regression=0.3770), lr=1.30e-03
+[RTN] rtn/treino > fim da epoca 14/30: loss_medio=0.7452, LOSS_CLASSIFICATION=0.3668, LOSS_BBOX_REGRESSION=0.3784, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.26e-03
+[RTN] rtn/treino > memoria CUDA: alocada=453 MiB, pico=2550 MiB
+[RTN] tracker > rodada 14 cliente 0: treino=6.6s (6.6s/epoca), VRAM pico=2550 MiB, RAM pico=5634 MiB, energia GPU=1315 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 14/30; lotes=38
+[RTN] rtn/treino > epoca 14/30, lote 25/38: loss=1.2660 (classification=0.8543, bbox_regression=0.4117), lr=1.29e-03
+[RTN] rtn/treino > fim da epoca 14/30: loss_medio=0.9046, LOSS_CLASSIFICATION=0.5145, LOSS_BBOX_REGRESSION=0.3902, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.26e-03
+[RTN] rtn/treino > memoria CUDA: alocada=447 MiB, pico=2590 MiB
+[RTN] tracker > rodada 14 cliente 1: treino=6.1s (6.1s/epoca), VRAM pico=2590 MiB, RAM pico=5549 MiB, energia GPU=1316 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 14/30; lotes=70
+[RTN] rtn/treino > epoca 14/30, lote 25/70: loss=0.9113 (classification=0.5011, bbox_regression=0.4101), lr=1.32e-03
+[RTN] rtn/treino > epoca 14/30, lote 50/70: loss=0.9295 (classification=0.5387, bbox_regression=0.3909), lr=1.29e-03
+[RTN] rtn/treino > fim da epoca 14/30: loss_medio=0.8987, LOSS_CLASSIFICATION=0.4984, LOSS_BBOX_REGRESSION=0.4003, BOXES=5796.0000, lotes=70/70 (nao finitos=0), lr=1.26e-03
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2640 MiB
+[RTN] tracker > rodada 14 cliente 2: treino=10.4s (10.4s/epoca), VRAM pico=2640 MiB, RAM pico=5582 MiB, energia GPU=2280 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 14/30; lotes=66
+[RTN] rtn/treino > epoca 14/30, lote 25/66: loss=2.9398 (classification=2.6359, bbox_regression=0.3039), lr=1.32e-03
+[RTN] rtn/treino > epoca 14/30, lote 50/66: loss=0.6050 (classification=0.2446, bbox_regression=0.3604), lr=1.28e-03
+[RTN] rtn/treino > fim da epoca 14/30: loss_medio=0.7498, LOSS_CLASSIFICATION=0.4132, LOSS_BBOX_REGRESSION=0.3366, BOXES=862.0000, lotes=66/66 (nao finitos=0), lr=1.26e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2523 MiB
+[RTN] tracker > rodada 14 cliente 3: treino=9.6s (9.6s/epoca), VRAM pico=2523 MiB, RAM pico=5596 MiB, energia GPU=2123 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 14/30; lotes=62
+[RTN] rtn/treino > epoca 14/30, lote 25/62: loss=0.7111 (classification=0.3196, bbox_regression=0.3915), lr=1.32e-03
+[RTN] rtn/treino > epoca 14/30, lote 50/62: loss=0.7770 (classification=0.4016, bbox_regression=0.3755), lr=1.28e-03
+[RTN] rtn/treino > fim da epoca 14/30: loss_medio=0.7407, LOSS_CLASSIFICATION=0.3728, LOSS_BBOX_REGRESSION=0.3679, BOXES=3193.0000, lotes=62/62 (nao finitos=0), lr=1.26e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2652 MiB
+[RTN] tracker > rodada 14 cliente 4: treino=9.6s (9.6s/epoca), VRAM pico=2652 MiB, RAM pico=5603 MiB, energia GPU=2103 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 14 servidor: agregacao=0.03s, RAM pico=5286 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=20.33 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=3, acertos(IoU 0.1)=3
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=6, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=33, acertos(IoU 0.1)=22
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=42, acertos(IoU 0.1)=29
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=24, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=10, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=8, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=31, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=32, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=8, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=4, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=18, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 14: PRECISION=0.8123, RECALL=0.8627, F1=0.8368, AP_TESE=0.8050, AP_VOC=0.8957, AP50=0.5712, F1_IOU50=0.6529, THRESHOLD=0.5000, PREDICTIONS=325.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8412
+[RTN] fl/ckpt > sem melhora: AP atual=0.8957, melhor=0.8970 (rodada 10)
+[RTN] fl/srv > rodada 14/30 concluida em 45s; loss_treino=0.8057, F1_val=0.8368, AP_VOC_val=0.8957
+[RTN] fl/srv > ===== rodada 15/30 =====
+[RTN] rtn/treino > inicio da epoca 15/30; lotes=42
+[RTN] rtn/treino > epoca 15/30, lote 25/42: loss=0.7765 (classification=0.4058, bbox_regression=0.3707), lr=1.19e-03
+[RTN] rtn/treino > fim da epoca 15/30: loss_medio=0.7389, LOSS_CLASSIFICATION=0.3635, LOSS_BBOX_REGRESSION=0.3754, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.15e-03
+[RTN] rtn/treino > memoria CUDA: alocada=453 MiB, pico=2550 MiB
+[RTN] tracker > rodada 15 cliente 0: treino=6.4s (6.4s/epoca), VRAM pico=2550 MiB, RAM pico=5655 MiB, energia GPU=1332 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 15/30; lotes=38
+[RTN] rtn/treino > epoca 15/30, lote 25/38: loss=0.8306 (classification=0.4740, bbox_regression=0.3566), lr=1.18e-03
+[RTN] rtn/treino > fim da epoca 15/30: loss_medio=0.8848, LOSS_CLASSIFICATION=0.4995, LOSS_BBOX_REGRESSION=0.3854, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.15e-03
+[RTN] rtn/treino > memoria CUDA: alocada=447 MiB, pico=2587 MiB
+[RTN] tracker > rodada 15 cliente 1: treino=5.9s (5.9s/epoca), VRAM pico=2587 MiB, RAM pico=5631 MiB, energia GPU=1287 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 15/30; lotes=70
+[RTN] rtn/treino > epoca 15/30, lote 25/70: loss=0.8002 (classification=0.4087, bbox_regression=0.3915), lr=1.22e-03
+[RTN] rtn/treino > epoca 15/30, lote 50/70: loss=0.8014 (classification=0.4242, bbox_regression=0.3772), lr=1.18e-03
+[RTN] rtn/treino > fim da epoca 15/30: loss_medio=0.8942, LOSS_CLASSIFICATION=0.4999, LOSS_BBOX_REGRESSION=0.3943, BOXES=5723.0000, lotes=70/70 (nao finitos=0), lr=1.15e-03
+[RTN] rtn/treino > memoria CUDA: alocada=449 MiB, pico=2637 MiB
+[RTN] tracker > rodada 15 cliente 2: treino=10.5s (10.5s/epoca), VRAM pico=2637 MiB, RAM pico=5561 MiB, energia GPU=2327 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 15/30; lotes=66
+[RTN] rtn/treino > epoca 15/30, lote 25/66: loss=0.7848 (classification=0.4054, bbox_regression=0.3794), lr=1.22e-03
+[RTN] rtn/treino > epoca 15/30, lote 50/66: loss=0.7917 (classification=0.4218, bbox_regression=0.3699), lr=1.17e-03
+[RTN] rtn/treino > fim da epoca 15/30: loss_medio=0.7961, LOSS_CLASSIFICATION=0.4649, LOSS_BBOX_REGRESSION=0.3313, BOXES=810.0000, lotes=66/66 (nao finitos=0), lr=1.15e-03
+[RTN] rtn/treino > memoria CUDA: alocada=453 MiB, pico=2522 MiB
+[RTN] tracker > rodada 15 cliente 3: treino=9.9s (9.9s/epoca), VRAM pico=2522 MiB, RAM pico=5561 MiB, energia GPU=2155 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 15/30; lotes=62
+[RTN] rtn/treino > epoca 15/30, lote 25/62: loss=0.6028 (classification=0.2584, bbox_regression=0.3445), lr=1.21e-03
+[RTN] rtn/treino > epoca 15/30, lote 50/62: loss=0.7325 (classification=0.3440, bbox_regression=0.3885), lr=1.17e-03
+[RTN] rtn/treino > fim da epoca 15/30: loss_medio=0.7408, LOSS_CLASSIFICATION=0.3812, LOSS_BBOX_REGRESSION=0.3596, BOXES=3192.0000, lotes=62/62 (nao finitos=0), lr=1.15e-03
+[RTN] rtn/treino > memoria CUDA: alocada=452 MiB, pico=2649 MiB
+[RTN] tracker > rodada 15 cliente 4: treino=9.3s (9.3s/epoca), VRAM pico=2649 MiB, RAM pico=5580 MiB, energia GPU=2063 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 15 servidor: agregacao=0.04s, RAM pico=5288 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=21.78 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=12, acertos(IoU 0.1)=11
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=3, acertos(IoU 0.1)=3
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=34, acertos(IoU 0.1)=22
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=46, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=23, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=9, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=9, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=32, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=33, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=11, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=2, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=12, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=18, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 15: PRECISION=0.7840, RECALL=0.8660, F1=0.8230, AP_TESE=0.7982, AP_VOC=0.8923, AP50=0.6178, F1_IOU50=0.6801, THRESHOLD=0.5000, PREDICTIONS=338.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8301
+[RTN] fl/ckpt > sem melhora: AP atual=0.8923, melhor=0.8970 (rodada 10)
+[RTN] fl/srv > rodada 15/30 concluida em 45s; loss_treino=0.8120, F1_val=0.8230, AP_VOC_val=0.8923
+[RTN] fl/srv > ===== rodada 16/30 =====
+[RTN] rtn/treino > inicio da epoca 16/30; lotes=42
+[RTN] rtn/treino > epoca 16/30, lote 25/42: loss=0.7359 (classification=0.3596, bbox_regression=0.3763), lr=1.08e-03
+[RTN] rtn/treino > fim da epoca 16/30: loss_medio=0.7418, LOSS_CLASSIFICATION=0.3690, LOSS_BBOX_REGRESSION=0.3728, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.04e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2548 MiB
+[RTN] tracker > rodada 16 cliente 0: treino=6.5s (6.5s/epoca), VRAM pico=2548 MiB, RAM pico=5631 MiB, energia GPU=1375 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 16/30; lotes=38
+[RTN] rtn/treino > epoca 16/30, lote 25/38: loss=0.8424 (classification=0.4586, bbox_regression=0.3838), lr=1.07e-03
+[RTN] rtn/treino > fim da epoca 16/30: loss_medio=0.8930, LOSS_CLASSIFICATION=0.5106, LOSS_BBOX_REGRESSION=0.3824, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.04e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2593 MiB
+[RTN] tracker > rodada 16 cliente 1: treino=6.0s (6.0s/epoca), VRAM pico=2593 MiB, RAM pico=5560 MiB, energia GPU=1291 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 16/30; lotes=70
+[RTN] rtn/treino > epoca 16/30, lote 25/70: loss=1.0836 (classification=0.6640, bbox_regression=0.4196), lr=1.11e-03
+[RTN] rtn/treino > epoca 16/30, lote 50/70: loss=0.8406 (classification=0.4757, bbox_regression=0.3649), lr=1.07e-03
+[RTN] rtn/treino > fim da epoca 16/30: loss_medio=0.9526, LOSS_CLASSIFICATION=0.5656, LOSS_BBOX_REGRESSION=0.3871, BOXES=5784.0000, lotes=70/70 (nao finitos=0), lr=1.04e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2637 MiB
+[RTN] tracker > rodada 16 cliente 2: treino=10.3s (10.3s/epoca), VRAM pico=2637 MiB, RAM pico=5562 MiB, energia GPU=2260 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 16/30; lotes=66
+[RTN] rtn/treino > epoca 16/30, lote 25/66: loss=0.6268 (classification=0.3034, bbox_regression=0.3235), lr=1.11e-03
+[RTN] rtn/treino > epoca 16/30, lote 50/66: loss=0.5955 (classification=0.2684, bbox_regression=0.3271), lr=1.06e-03
+[RTN] rtn/treino > fim da epoca 16/30: loss_medio=0.7042, LOSS_CLASSIFICATION=0.3752, LOSS_BBOX_REGRESSION=0.3289, BOXES=801.0000, lotes=66/66 (nao finitos=0), lr=1.04e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2522 MiB
+[RTN] tracker > rodada 16 cliente 3: treino=9.5s (9.5s/epoca), VRAM pico=2522 MiB, RAM pico=5597 MiB, energia GPU=2087 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 16/30; lotes=62
+[RTN] rtn/treino > epoca 16/30, lote 25/62: loss=0.5815 (classification=0.2472, bbox_regression=0.3343), lr=1.10e-03
+[RTN] rtn/treino > epoca 16/30, lote 50/62: loss=0.6092 (classification=0.2914, bbox_regression=0.3178), lr=1.06e-03
+[RTN] rtn/treino > fim da epoca 16/30: loss_medio=0.7313, LOSS_CLASSIFICATION=0.3679, LOSS_BBOX_REGRESSION=0.3634, BOXES=3224.0000, lotes=62/62 (nao finitos=0), lr=1.04e-03
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2644 MiB
+[RTN] tracker > rodada 16 cliente 4: treino=9.1s (9.1s/epoca), VRAM pico=2644 MiB, RAM pico=5649 MiB, energia GPU=1985 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 16 servidor: agregacao=0.03s, RAM pico=5291 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=23.23 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=4, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=10, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=44, acertos(IoU 0.1)=24
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=53, acertos(IoU 0.1)=35
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=25, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=12, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=36, acertos(IoU 0.1)=29
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=37, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=10, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=3, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=19, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 16: PRECISION=0.7493, RECALL=0.9085, F1=0.8213, AP_TESE=0.8465, AP_VOC=0.9075, AP50=0.6443, F1_IOU50=0.6706, THRESHOLD=0.5000, PREDICTIONS=371.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.6500, F1_BEST_THRESHOLD=0.8513
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.8970 -> 0.9075 na rodada 16; limiar escolhido=0.65
+[RTN] fl/srv > rodada 16/30 concluida em 44s; loss_treino=0.8043, F1_val=0.8213, AP_VOC_val=0.9075
+[RTN] fl/srv > ===== rodada 17/30 =====
+[RTN] rtn/treino > inicio da epoca 17/30; lotes=42
+[RTN] rtn/treino > epoca 17/30, lote 25/42: loss=0.7196 (classification=0.3436, bbox_regression=0.3760), lr=9.70e-04
+[RTN] rtn/treino > fim da epoca 17/30: loss_medio=0.7276, LOSS_CLASSIFICATION=0.3569, LOSS_BBOX_REGRESSION=0.3707, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=9.25e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2547 MiB
+[RTN] tracker > rodada 17 cliente 0: treino=6.6s (6.6s/epoca), VRAM pico=2547 MiB, RAM pico=5640 MiB, energia GPU=1386 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 17/30; lotes=38
+[RTN] rtn/treino > epoca 17/30, lote 25/38: loss=1.0378 (classification=0.6515, bbox_regression=0.3863), lr=9.63e-04
+[RTN] rtn/treino > fim da epoca 17/30: loss_medio=0.8928, LOSS_CLASSIFICATION=0.5112, LOSS_BBOX_REGRESSION=0.3816, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=9.25e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2588 MiB
+[RTN] tracker > rodada 17 cliente 1: treino=6.2s (6.2s/epoca), VRAM pico=2588 MiB, RAM pico=5626 MiB, energia GPU=1325 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 17/30; lotes=70
+[RTN] rtn/treino > epoca 17/30, lote 25/70: loss=0.8263 (classification=0.4281, bbox_regression=0.3982), lr=9.96e-04
+[RTN] rtn/treino > epoca 17/30, lote 50/70: loss=0.8905 (classification=0.4855, bbox_regression=0.4050), lr=9.57e-04
+[RTN] rtn/treino > fim da epoca 17/30: loss_medio=0.8626, LOSS_CLASSIFICATION=0.4746, LOSS_BBOX_REGRESSION=0.3880, BOXES=5747.0000, lotes=70/70 (nao finitos=0), lr=9.25e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2635 MiB
+[RTN] tracker > rodada 17 cliente 2: treino=10.6s (10.6s/epoca), VRAM pico=2635 MiB, RAM pico=5532 MiB, energia GPU=2337 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 17/30; lotes=66
+[RTN] rtn/treino > epoca 17/30, lote 25/66: loss=0.7746 (classification=0.4276, bbox_regression=0.3470), lr=9.94e-04
+[RTN] rtn/treino > epoca 17/30, lote 50/66: loss=0.6166 (classification=0.2657, bbox_regression=0.3509), lr=9.52e-04
+[RTN] rtn/treino > fim da epoca 17/30: loss_medio=0.7558, LOSS_CLASSIFICATION=0.4232, LOSS_BBOX_REGRESSION=0.3325, BOXES=841.0000, lotes=66/66 (nao finitos=0), lr=9.25e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2520 MiB
+[RTN] tracker > rodada 17 cliente 3: treino=10.0s (10.0s/epoca), VRAM pico=2520 MiB, RAM pico=5565 MiB, energia GPU=2194 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 17/30; lotes=62
+[RTN] rtn/treino > epoca 17/30, lote 25/62: loss=0.7366 (classification=0.3774, bbox_regression=0.3592), lr=9.91e-04
+[RTN] rtn/treino > epoca 17/30, lote 50/62: loss=0.7255 (classification=0.3567, bbox_regression=0.3689), lr=9.46e-04
+[RTN] rtn/treino > fim da epoca 17/30: loss_medio=0.7364, LOSS_CLASSIFICATION=0.3758, LOSS_BBOX_REGRESSION=0.3606, BOXES=3200.0000, lotes=62/62 (nao finitos=0), lr=9.25e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2646 MiB
+[RTN] tracker > rodada 17 cliente 4: treino=9.4s (9.3s/epoca), VRAM pico=2646 MiB, RAM pico=5628 MiB, energia GPU=2019 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 17 servidor: agregacao=0.04s, RAM pico=5292 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=24.68 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=6, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=44, acertos(IoU 0.1)=23
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=54, acertos(IoU 0.1)=34
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=25, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=12, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=36, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=36, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=11, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=4, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=9, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=19, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 17: PRECISION=0.7460, RECALL=0.9118, F1=0.8206, AP_TESE=0.8453, AP_VOC=0.9112, AP50=0.6583, F1_IOU50=0.6794, THRESHOLD=0.5000, PREDICTIONS=374.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.6000, F1_BEST_THRESHOLD=0.8502
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.9075 -> 0.9112 na rodada 17; limiar escolhido=0.60
+[RTN] fl/srv > rodada 17/30 concluida em 46s; loss_treino=0.7928, F1_val=0.8206, AP_VOC_val=0.9112
+[RTN] fl/srv > ===== rodada 18/30 =====
+[RTN] rtn/treino > inicio da epoca 18/30; lotes=42
+[RTN] rtn/treino > epoca 18/30, lote 25/42: loss=0.7879 (classification=0.3869, bbox_regression=0.4010), lr=8.58e-04
+[RTN] rtn/treino > fim da epoca 18/30: loss_medio=0.7255, LOSS_CLASSIFICATION=0.3573, LOSS_BBOX_REGRESSION=0.3682, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=8.14e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2549 MiB
+[RTN] tracker > rodada 18 cliente 0: treino=6.7s (6.7s/epoca), VRAM pico=2549 MiB, RAM pico=5620 MiB, energia GPU=1471 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 18/30; lotes=38
+[RTN] rtn/treino > epoca 18/30, lote 25/38: loss=0.8706 (classification=0.4841, bbox_regression=0.3865), lr=8.51e-04
+[RTN] rtn/treino > fim da epoca 18/30: loss_medio=0.8644, LOSS_CLASSIFICATION=0.4894, LOSS_BBOX_REGRESSION=0.3751, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=8.14e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2593 MiB
+[RTN] tracker > rodada 18 cliente 1: treino=5.9s (5.9s/epoca), VRAM pico=2593 MiB, RAM pico=5575 MiB, energia GPU=1284 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 18/30; lotes=70
+[RTN] rtn/treino > epoca 18/30, lote 25/70: loss=0.8168 (classification=0.4139, bbox_regression=0.4029), lr=8.85e-04
+[RTN] rtn/treino > epoca 18/30, lote 50/70: loss=0.8451 (classification=0.4506, bbox_regression=0.3945), lr=8.45e-04
+[RTN] rtn/treino > fim da epoca 18/30: loss_medio=0.8654, LOSS_CLASSIFICATION=0.4812, LOSS_BBOX_REGRESSION=0.3842, BOXES=5765.0000, lotes=70/70 (nao finitos=0), lr=8.14e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2639 MiB
+[RTN] tracker > rodada 18 cliente 2: treino=10.4s (10.4s/epoca), VRAM pico=2639 MiB, RAM pico=5559 MiB, energia GPU=2291 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 18/30; lotes=66
+[RTN] rtn/treino > epoca 18/30, lote 25/66: loss=0.5344 (classification=0.2081, bbox_regression=0.3263), lr=8.82e-04
+[RTN] rtn/treino > epoca 18/30, lote 50/66: loss=0.6272 (classification=0.2816, bbox_regression=0.3456), lr=8.40e-04
+[RTN] rtn/treino > fim da epoca 18/30: loss_medio=0.7261, LOSS_CLASSIFICATION=0.3927, LOSS_BBOX_REGRESSION=0.3335, BOXES=836.0000, lotes=66/66 (nao finitos=0), lr=8.14e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2520 MiB
+[RTN] tracker > rodada 18 cliente 3: treino=10.0s (10.0s/epoca), VRAM pico=2520 MiB, RAM pico=5564 MiB, energia GPU=2191 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 18/30; lotes=62
+[RTN] rtn/treino > epoca 18/30, lote 25/62: loss=0.9733 (classification=0.5396, bbox_regression=0.4337), lr=8.80e-04
+[RTN] rtn/treino > epoca 18/30, lote 50/62: loss=0.8099 (classification=0.4364, bbox_regression=0.3734), lr=8.35e-04
+[RTN] rtn/treino > fim da epoca 18/30: loss_medio=0.7668, LOSS_CLASSIFICATION=0.4085, LOSS_BBOX_REGRESSION=0.3583, BOXES=3248.0000, lotes=62/62 (nao finitos=0), lr=8.14e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2650 MiB
+[RTN] tracker > rodada 18 cliente 4: treino=9.2s (9.2s/epoca), VRAM pico=2650 MiB, RAM pico=5632 MiB, energia GPU=1925 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 18 servidor: agregacao=0.04s, RAM pico=5296 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=26.14 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=10, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=38, acertos(IoU 0.1)=24
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=50, acertos(IoU 0.1)=33
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=24, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=8, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=28, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=35, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=10, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=18, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=17, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 18: PRECISION=0.7867, RECALL=0.8922, F1=0.8361, AP_TESE=0.8258, AP_VOC=0.9012, AP50=0.6621, F1_IOU50=0.6983, THRESHOLD=0.5000, PREDICTIONS=347.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8530
+[RTN] fl/ckpt > sem melhora: AP atual=0.9012, melhor=0.9112 (rodada 17)
+[RTN] fl/srv > rodada 18/30 concluida em 45s; loss_treino=0.7891, F1_val=0.8361, AP_VOC_val=0.9012
+[RTN] fl/srv > ===== rodada 19/30 =====
+[RTN] rtn/treino > inicio da epoca 19/30; lotes=42
+[RTN] rtn/treino > epoca 19/30, lote 25/42: loss=0.6514 (classification=0.2954, bbox_regression=0.3560), lr=7.48e-04
+[RTN] rtn/treino > fim da epoca 19/30: loss_medio=0.7217, LOSS_CLASSIFICATION=0.3535, LOSS_BBOX_REGRESSION=0.3681, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=7.05e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2547 MiB
+[RTN] tracker > rodada 19 cliente 0: treino=6.4s (6.4s/epoca), VRAM pico=2547 MiB, RAM pico=5645 MiB, energia GPU=1398 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 19/30; lotes=38
+[RTN] rtn/treino > epoca 19/30, lote 25/38: loss=0.7877 (classification=0.4227, bbox_regression=0.3650), lr=7.42e-04
+[RTN] rtn/treino > fim da epoca 19/30: loss_medio=0.8676, LOSS_CLASSIFICATION=0.4949, LOSS_BBOX_REGRESSION=0.3728, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=7.05e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2587 MiB
+[RTN] tracker > rodada 19 cliente 1: treino=6.1s (6.1s/epoca), VRAM pico=2587 MiB, RAM pico=5604 MiB, energia GPU=1322 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 19/30; lotes=70
+[RTN] rtn/treino > epoca 19/30, lote 25/70: loss=1.0017 (classification=0.6332, bbox_regression=0.3685), lr=7.74e-04
+[RTN] rtn/treino > epoca 19/30, lote 50/70: loss=0.9560 (classification=0.5775, bbox_regression=0.3785), lr=7.36e-04
+[RTN] rtn/treino > fim da epoca 19/30: loss_medio=0.8684, LOSS_CLASSIFICATION=0.4841, LOSS_BBOX_REGRESSION=0.3844, BOXES=5775.0000, lotes=70/70 (nao finitos=0), lr=7.05e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2638 MiB
+[RTN] tracker > rodada 19 cliente 2: treino=10.5s (10.5s/epoca), VRAM pico=2638 MiB, RAM pico=5650 MiB, energia GPU=2301 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 19/30; lotes=66
+[RTN] rtn/treino > epoca 19/30, lote 25/66: loss=0.8170 (classification=0.4400, bbox_regression=0.3769), lr=7.72e-04
+[RTN] rtn/treino > epoca 19/30, lote 50/66: loss=0.5342 (classification=0.2747, bbox_regression=0.2595), lr=7.31e-04
+[RTN] rtn/treino > fim da epoca 19/30: loss_medio=0.6828, LOSS_CLASSIFICATION=0.3731, LOSS_BBOX_REGRESSION=0.3097, BOXES=752.0000, lotes=66/66 (nao finitos=0), lr=7.05e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2523 MiB
+[RTN] tracker > rodada 19 cliente 3: treino=9.6s (9.6s/epoca), VRAM pico=2523 MiB, RAM pico=5542 MiB, energia GPU=2099 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 19/30; lotes=62
+[RTN] rtn/treino > epoca 19/30, lote 25/62: loss=0.6290 (classification=0.2742, bbox_regression=0.3548), lr=7.69e-04
+[RTN] rtn/treino > epoca 19/30, lote 50/62: loss=0.6580 (classification=0.2958, bbox_regression=0.3622), lr=7.26e-04
+[RTN] rtn/treino > fim da epoca 19/30: loss_medio=0.7170, LOSS_CLASSIFICATION=0.3700, LOSS_BBOX_REGRESSION=0.3470, BOXES=3193.0000, lotes=62/62 (nao finitos=0), lr=7.05e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2646 MiB
+[RTN] tracker > rodada 19 cliente 4: treino=9.6s (9.6s/epoca), VRAM pico=2646 MiB, RAM pico=5547 MiB, energia GPU=1981 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 19 servidor: agregacao=0.04s, RAM pico=5297 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=27.59 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=5, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=42, acertos(IoU 0.1)=24
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=53, acertos(IoU 0.1)=33
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=25, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=10, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=35, acertos(IoU 0.1)=29
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=38, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=10, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=9, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=20, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 19: PRECISION=0.7568, RECALL=0.9052, F1=0.8244, AP_TESE=0.8467, AP_VOC=0.9102, AP50=0.6877, F1_IOU50=0.6935, THRESHOLD=0.5000, PREDICTIONS=366.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.6000, F1_BEST_THRESHOLD=0.8424
+[RTN] fl/ckpt > sem melhora: AP atual=0.9102, melhor=0.9112 (rodada 17)
+[RTN] fl/srv > rodada 19/30 concluida em 45s; loss_treino=0.7683, F1_val=0.8244, AP_VOC_val=0.9102
+[RTN] fl/srv > ===== rodada 20/30 =====
+[RTN] rtn/treino > inicio da epoca 20/30; lotes=42
+[RTN] rtn/treino > epoca 20/30, lote 25/42: loss=0.7697 (classification=0.3835, bbox_regression=0.3862), lr=6.42e-04
+[RTN] rtn/treino > fim da epoca 20/30: loss_medio=0.7178, LOSS_CLASSIFICATION=0.3526, LOSS_BBOX_REGRESSION=0.3652, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=6.00e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2548 MiB
+[RTN] tracker > rodada 20 cliente 0: treino=6.4s (6.4s/epoca), VRAM pico=2548 MiB, RAM pico=5651 MiB, energia GPU=1397 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 20/30; lotes=38
+[RTN] rtn/treino > epoca 20/30, lote 25/38: loss=0.9809 (classification=0.5698, bbox_regression=0.4111), lr=6.35e-04
+[RTN] rtn/treino > fim da epoca 20/30: loss_medio=0.8567, LOSS_CLASSIFICATION=0.4851, LOSS_BBOX_REGRESSION=0.3716, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=6.00e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2588 MiB
+[RTN] tracker > rodada 20 cliente 1: treino=6.0s (6.0s/epoca), VRAM pico=2588 MiB, RAM pico=5560 MiB, energia GPU=1299 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 20/30; lotes=70
+[RTN] rtn/treino > epoca 20/30, lote 25/70: loss=0.7101 (classification=0.3438, bbox_regression=0.3663), lr=6.67e-04
+[RTN] rtn/treino > epoca 20/30, lote 50/70: loss=0.9181 (classification=0.5228, bbox_regression=0.3953), lr=6.29e-04
+[RTN] rtn/treino > fim da epoca 20/30: loss_medio=0.8229, LOSS_CLASSIFICATION=0.4443, LOSS_BBOX_REGRESSION=0.3786, BOXES=5735.0000, lotes=70/70 (nao finitos=0), lr=6.00e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2637 MiB
+[RTN] tracker > rodada 20 cliente 2: treino=10.3s (10.3s/epoca), VRAM pico=2637 MiB, RAM pico=5544 MiB, energia GPU=2267 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 20/30; lotes=66
+[RTN] rtn/treino > epoca 20/30, lote 25/66: loss=0.6141 (classification=0.3081, bbox_regression=0.3060), lr=6.65e-04
+[RTN] rtn/treino > epoca 20/30, lote 50/66: loss=0.5912 (classification=0.2962, bbox_regression=0.2950), lr=6.25e-04
+[RTN] rtn/treino > fim da epoca 20/30: loss_medio=0.7188, LOSS_CLASSIFICATION=0.3927, LOSS_BBOX_REGRESSION=0.3261, BOXES=806.0000, lotes=66/66 (nao finitos=0), lr=6.00e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2519 MiB
+[RTN] tracker > rodada 20 cliente 3: treino=9.5s (9.5s/epoca), VRAM pico=2519 MiB, RAM pico=5585 MiB, energia GPU=2089 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 20/30; lotes=62
+[RTN] rtn/treino > epoca 20/30, lote 25/62: loss=0.8267 (classification=0.4545, bbox_regression=0.3722), lr=6.62e-04
+[RTN] rtn/treino > epoca 20/30, lote 50/62: loss=0.6155 (classification=0.2828, bbox_regression=0.3328), lr=6.20e-04
+[RTN] rtn/treino > fim da epoca 20/30: loss_medio=0.7430, LOSS_CLASSIFICATION=0.3944, LOSS_BBOX_REGRESSION=0.3486, BOXES=3216.0000, lotes=62/62 (nao finitos=0), lr=6.00e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2644 MiB
+[RTN] tracker > rodada 20 cliente 4: treino=9.1s (9.1s/epoca), VRAM pico=2644 MiB, RAM pico=5644 MiB, energia GPU=1915 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 20 servidor: agregacao=0.03s, RAM pico=5298 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=29.04 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=6, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=36, acertos(IoU 0.1)=23
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=5, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=48, acertos(IoU 0.1)=31
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=25, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=10, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=9, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=32, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=33, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=14
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=9, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=19, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 20: PRECISION=0.7942, RECALL=0.8954, F1=0.8418, AP_TESE=0.8310, AP_VOC=0.9042, AP50=0.6589, F1_IOU50=0.7035, THRESHOLD=0.5000, PREDICTIONS=345.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.6000, F1_BEST_THRESHOLD=0.8463
+[RTN] fl/ckpt > sem melhora: AP atual=0.9042, melhor=0.9112 (rodada 17)
+[RTN] fl/srv > rodada 20/30 concluida em 44s; loss_treino=0.7691, F1_val=0.8418, AP_VOC_val=0.9042
+[RTN] fl/srv > ===== rodada 21/30 =====
+[RTN] rtn/treino > inicio da epoca 21/30; lotes=42
+[RTN] rtn/treino > epoca 21/30, lote 25/42: loss=0.6564 (classification=0.3129, bbox_regression=0.3435), lr=5.40e-04
+[RTN] rtn/treino > fim da epoca 21/30: loss_medio=0.7153, LOSS_CLASSIFICATION=0.3494, LOSS_BBOX_REGRESSION=0.3659, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=5.00e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2548 MiB
+[RTN] tracker > rodada 21 cliente 0: treino=6.4s (6.4s/epoca), VRAM pico=2548 MiB, RAM pico=5647 MiB, energia GPU=1400 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 21/30; lotes=38
+[RTN] rtn/treino > epoca 21/30, lote 25/38: loss=0.7739 (classification=0.4230, bbox_regression=0.3509), lr=5.33e-04
+[RTN] rtn/treino > fim da epoca 21/30: loss_medio=0.8392, LOSS_CLASSIFICATION=0.4695, LOSS_BBOX_REGRESSION=0.3697, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=5.00e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2588 MiB
+[RTN] tracker > rodada 21 cliente 1: treino=5.9s (5.9s/epoca), VRAM pico=2588 MiB, RAM pico=5638 MiB, energia GPU=1289 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 21/30; lotes=70
+[RTN] rtn/treino > epoca 21/30, lote 25/70: loss=0.8388 (classification=0.4497, bbox_regression=0.3890), lr=5.63e-04
+[RTN] rtn/treino > epoca 21/30, lote 50/70: loss=1.0607 (classification=0.6579, bbox_regression=0.4028), lr=5.28e-04
+[RTN] rtn/treino > fim da epoca 21/30: loss_medio=0.8838, LOSS_CLASSIFICATION=0.5099, LOSS_BBOX_REGRESSION=0.3739, BOXES=5802.0000, lotes=70/70 (nao finitos=0), lr=5.00e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2634 MiB
+[RTN] tracker > rodada 21 cliente 2: treino=10.3s (10.3s/epoca), VRAM pico=2634 MiB, RAM pico=5599 MiB, energia GPU=2269 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 21/30; lotes=66
+[RTN] rtn/treino > epoca 21/30, lote 25/66: loss=0.5234 (classification=0.1703, bbox_regression=0.3531), lr=5.61e-04
+[RTN] rtn/treino > epoca 21/30, lote 50/66: loss=0.4735 (classification=0.1538, bbox_regression=0.3197), lr=5.24e-04
+[RTN] rtn/treino > fim da epoca 21/30: loss_medio=0.7464, LOSS_CLASSIFICATION=0.4262, LOSS_BBOX_REGRESSION=0.3203, BOXES=853.0000, lotes=66/66 (nao finitos=0), lr=5.00e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2520 MiB
+[RTN] tracker > rodada 21 cliente 3: treino=9.5s (9.5s/epoca), VRAM pico=2520 MiB, RAM pico=5532 MiB, energia GPU=2095 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 21/30; lotes=62
+[RTN] rtn/treino > epoca 21/30, lote 25/62: loss=0.6765 (classification=0.3292, bbox_regression=0.3473), lr=5.59e-04
+[RTN] rtn/treino > epoca 21/30, lote 50/62: loss=0.7044 (classification=0.3300, bbox_regression=0.3744), lr=5.19e-04
+[RTN] rtn/treino > fim da epoca 21/30: loss_medio=0.7729, LOSS_CLASSIFICATION=0.4215, LOSS_BBOX_REGRESSION=0.3514, BOXES=3231.0000, lotes=62/62 (nao finitos=0), lr=5.00e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2645 MiB
+[RTN] tracker > rodada 21 cliente 4: treino=9.1s (9.1s/epoca), VRAM pico=2645 MiB, RAM pico=5575 MiB, energia GPU=1892 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 21 servidor: agregacao=0.03s, RAM pico=5299 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=30.49 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=11, acertos(IoU 0.1)=10
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=12, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=42, acertos(IoU 0.1)=23
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=53, acertos(IoU 0.1)=33
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=24, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=10, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=35, acertos(IoU 0.1)=28
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=34, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=10, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=9, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=20, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 21: PRECISION=0.7534, RECALL=0.9183, F1=0.8277, AP_TESE=0.8595, AP_VOC=0.9178, AP50=0.6800, F1_IOU50=0.7040, THRESHOLD=0.5000, PREDICTIONS=373.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.6000, F1_BEST_THRESHOLD=0.8503
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.9112 -> 0.9178 na rodada 21; limiar escolhido=0.60
+[RTN] fl/srv > rodada 21/30 concluida em 44s; loss_treino=0.7949, F1_val=0.8277, AP_VOC_val=0.9178
+[RTN] fl/srv > ===== rodada 22/30 =====
+[RTN] rtn/treino > inicio da epoca 22/30; lotes=42
+[RTN] rtn/treino > epoca 22/30, lote 25/42: loss=0.7107 (classification=0.3694, bbox_regression=0.3413), lr=4.43e-04
+[RTN] rtn/treino > fim da epoca 22/30: loss_medio=0.7169, LOSS_CLASSIFICATION=0.3520, LOSS_BBOX_REGRESSION=0.3648, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=4.07e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2550 MiB
+[RTN] tracker > rodada 22 cliente 0: treino=6.6s (6.6s/epoca), VRAM pico=2550 MiB, RAM pico=5657 MiB, energia GPU=1424 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 22/30; lotes=38
+[RTN] rtn/treino > epoca 22/30, lote 25/38: loss=0.8153 (classification=0.4644, bbox_regression=0.3509), lr=4.38e-04
+[RTN] rtn/treino > fim da epoca 22/30: loss_medio=0.8497, LOSS_CLASSIFICATION=0.4815, LOSS_BBOX_REGRESSION=0.3682, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=4.07e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2592 MiB
+[RTN] tracker > rodada 22 cliente 1: treino=5.9s (5.8s/epoca), VRAM pico=2592 MiB, RAM pico=5553 MiB, energia GPU=1290 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 22/30; lotes=70
+[RTN] rtn/treino > epoca 22/30, lote 25/70: loss=0.8810 (classification=0.4819, bbox_regression=0.3991), lr=4.66e-04
+[RTN] rtn/treino > epoca 22/30, lote 50/70: loss=0.7785 (classification=0.3928, bbox_regression=0.3857), lr=4.33e-04
+[RTN] rtn/treino > fim da epoca 22/30: loss_medio=0.8260, LOSS_CLASSIFICATION=0.4453, LOSS_BBOX_REGRESSION=0.3807, BOXES=5778.0000, lotes=70/70 (nao finitos=0), lr=4.07e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2639 MiB
+[RTN] tracker > rodada 22 cliente 2: treino=10.7s (10.6s/epoca), VRAM pico=2639 MiB, RAM pico=5555 MiB, energia GPU=2340 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 22/30; lotes=66
+[RTN] rtn/treino > epoca 22/30, lote 25/66: loss=0.5250 (classification=0.1898, bbox_regression=0.3352), lr=4.64e-04
+[RTN] rtn/treino > epoca 22/30, lote 50/66: loss=0.4951 (classification=0.2063, bbox_regression=0.2887), lr=4.29e-04
+[RTN] rtn/treino > fim da epoca 22/30: loss_medio=0.6447, LOSS_CLASSIFICATION=0.3376, LOSS_BBOX_REGRESSION=0.3071, BOXES=810.0000, lotes=66/66 (nao finitos=0), lr=4.07e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2517 MiB
+[RTN] tracker > rodada 22 cliente 3: treino=9.8s (9.8s/epoca), VRAM pico=2517 MiB, RAM pico=5618 MiB, energia GPU=2154 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 22/30; lotes=62
+[RTN] rtn/treino > epoca 22/30, lote 25/62: loss=0.6903 (classification=0.3713, bbox_regression=0.3190), lr=4.61e-04
+[RTN] rtn/treino > epoca 22/30, lote 50/62: loss=0.6288 (classification=0.3123, bbox_regression=0.3165), lr=4.24e-04
+[RTN] rtn/treino > fim da epoca 22/30: loss_medio=0.7490, LOSS_CLASSIFICATION=0.4026, LOSS_BBOX_REGRESSION=0.3464, BOXES=3201.0000, lotes=62/62 (nao finitos=0), lr=4.07e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2641 MiB
+[RTN] tracker > rodada 22 cliente 4: treino=9.6s (9.6s/epoca), VRAM pico=2641 MiB, RAM pico=5548 MiB, energia GPU=2027 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 22 servidor: agregacao=0.03s, RAM pico=5301 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=31.94 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=38, acertos(IoU 0.1)=23
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=50, acertos(IoU 0.1)=31
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=26, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=10, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=37, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=34, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=10, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=2, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=9, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=19, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 22: PRECISION=0.7637, RECALL=0.9085, F1=0.8299, AP_TESE=0.8467, AP_VOC=0.9090, AP50=0.6579, F1_IOU50=0.6925, THRESHOLD=0.5000, PREDICTIONS=364.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.6000, F1_BEST_THRESHOLD=0.8484
+[RTN] fl/ckpt > sem melhora: AP atual=0.9090, melhor=0.9178 (rodada 21)
+[RTN] fl/srv > rodada 22/30 concluida em 46s; loss_treino=0.7525, F1_val=0.8299, AP_VOC_val=0.9090
+[RTN] fl/srv > ===== rodada 23/30 =====
+[RTN] rtn/treino > inicio da epoca 23/30; lotes=42
+[RTN] rtn/treino > epoca 23/30, lote 25/42: loss=0.7457 (classification=0.3675, bbox_regression=0.3782), lr=3.55e-04
+[RTN] rtn/treino > fim da epoca 23/30: loss_medio=0.7231, LOSS_CLASSIFICATION=0.3566, LOSS_BBOX_REGRESSION=0.3665, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=3.21e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2548 MiB
+[RTN] tracker > rodada 23 cliente 0: treino=6.5s (6.5s/epoca), VRAM pico=2548 MiB, RAM pico=5584 MiB, energia GPU=1433 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 23/30; lotes=38
+[RTN] rtn/treino > epoca 23/30, lote 25/38: loss=0.7530 (classification=0.3994, bbox_regression=0.3537), lr=3.49e-04
+[RTN] rtn/treino > fim da epoca 23/30: loss_medio=0.8555, LOSS_CLASSIFICATION=0.4844, LOSS_BBOX_REGRESSION=0.3710, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=3.21e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2588 MiB
+[RTN] tracker > rodada 23 cliente 1: treino=6.1s (6.1s/epoca), VRAM pico=2588 MiB, RAM pico=5606 MiB, energia GPU=1316 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 23/30; lotes=70
+[RTN] rtn/treino > epoca 23/30, lote 25/70: loss=0.8770 (classification=0.4996, bbox_regression=0.3774), lr=3.75e-04
+[RTN] rtn/treino > epoca 23/30, lote 50/70: loss=0.8859 (classification=0.4934, bbox_regression=0.3925), lr=3.45e-04
+[RTN] rtn/treino > fim da epoca 23/30: loss_medio=0.9016, LOSS_CLASSIFICATION=0.5256, LOSS_BBOX_REGRESSION=0.3760, BOXES=5847.0000, lotes=70/70 (nao finitos=0), lr=3.21e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2639 MiB
+[RTN] tracker > rodada 23 cliente 2: treino=10.8s (10.8s/epoca), VRAM pico=2639 MiB, RAM pico=5582 MiB, energia GPU=2359 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 23/30; lotes=66
+[RTN] rtn/treino > epoca 23/30, lote 25/66: loss=0.6909 (classification=0.3166, bbox_regression=0.3743), lr=3.73e-04
+[RTN] rtn/treino > epoca 23/30, lote 50/66: loss=0.8704 (classification=0.5227, bbox_regression=0.3477), lr=3.41e-04
+[RTN] rtn/treino > fim da epoca 23/30: loss_medio=0.6576, LOSS_CLASSIFICATION=0.3351, LOSS_BBOX_REGRESSION=0.3226, BOXES=848.0000, lotes=66/66 (nao finitos=0), lr=3.21e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2524 MiB
+[RTN] tracker > rodada 23 cliente 3: treino=10.1s (10.1s/epoca), VRAM pico=2524 MiB, RAM pico=5538 MiB, energia GPU=2173 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 23/30; lotes=62
+[RTN] rtn/treino > epoca 23/30, lote 25/62: loss=0.5703 (classification=0.2450, bbox_regression=0.3253), lr=3.71e-04
+[RTN] rtn/treino > epoca 23/30, lote 50/62: loss=0.7354 (classification=0.3784, bbox_regression=0.3570), lr=3.37e-04
+[RTN] rtn/treino > fim da epoca 23/30: loss_medio=0.6900, LOSS_CLASSIFICATION=0.3404, LOSS_BBOX_REGRESSION=0.3496, BOXES=3233.0000, lotes=62/62 (nao finitos=0), lr=3.21e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2645 MiB
+[RTN] tracker > rodada 23 cliente 4: treino=9.4s (9.4s/epoca), VRAM pico=2645 MiB, RAM pico=5593 MiB, energia GPU=1984 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 23 servidor: agregacao=0.04s, RAM pico=5310 MiB (+52; modelos em memoria=969 MiB), comunicacao acumulada=33.40 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=11, acertos(IoU 0.1)=10
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=11, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=43, acertos(IoU 0.1)=23
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=54, acertos(IoU 0.1)=34
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=25, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=12, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=10, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=36, acertos(IoU 0.1)=29
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=36, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=8, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=9, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=19, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 23: PRECISION=0.7547, RECALL=0.9248, F1=0.8311, AP_TESE=0.8618, AP_VOC=0.9205, AP50=0.6598, F1_IOU50=0.6872, THRESHOLD=0.5000, PREDICTIONS=375.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.6000, F1_BEST_THRESHOLD=0.8482
+[RTN] fl/ckpt > nova melhor AP (IoU 0.1) na validacao: 0.9178 -> 0.9205 na rodada 23; limiar escolhido=0.60
+[RTN] fl/srv > rodada 23/30 concluida em 46s; loss_treino=0.7632, F1_val=0.8311, AP_VOC_val=0.9205
+[RTN] fl/srv > ===== rodada 24/30 =====
+[RTN] rtn/treino > inicio da epoca 24/30; lotes=42
+[RTN] rtn/treino > epoca 24/30, lote 25/42: loss=0.7186 (classification=0.3674, bbox_regression=0.3512), lr=2.74e-04
+[RTN] rtn/treino > fim da epoca 24/30: loss_medio=0.7194, LOSS_CLASSIFICATION=0.3536, LOSS_BBOX_REGRESSION=0.3657, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=2.44e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2548 MiB
+[RTN] tracker > rodada 24 cliente 0: treino=6.5s (6.5s/epoca), VRAM pico=2548 MiB, RAM pico=5656 MiB, energia GPU=1442 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 24/30; lotes=38
+[RTN] rtn/treino > epoca 24/30, lote 25/38: loss=0.7395 (classification=0.3770, bbox_regression=0.3625), lr=2.69e-04
+[RTN] rtn/treino > fim da epoca 24/30: loss_medio=0.8794, LOSS_CLASSIFICATION=0.5080, LOSS_BBOX_REGRESSION=0.3715, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=2.44e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2591 MiB
+[RTN] tracker > rodada 24 cliente 1: treino=6.0s (6.0s/epoca), VRAM pico=2591 MiB, RAM pico=5558 MiB, energia GPU=1326 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 24/30; lotes=70
+[RTN] rtn/treino > epoca 24/30, lote 25/70: loss=0.9214 (classification=0.5186, bbox_regression=0.4028), lr=2.92e-04
+[RTN] rtn/treino > epoca 24/30, lote 50/70: loss=0.7753 (classification=0.3941, bbox_regression=0.3812), lr=2.65e-04
+[RTN] rtn/treino > fim da epoca 24/30: loss_medio=0.8435, LOSS_CLASSIFICATION=0.4644, LOSS_BBOX_REGRESSION=0.3791, BOXES=5739.0000, lotes=70/70 (nao finitos=0), lr=2.44e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2639 MiB
+[RTN] tracker > rodada 24 cliente 2: treino=10.6s (10.6s/epoca), VRAM pico=2639 MiB, RAM pico=5591 MiB, energia GPU=2337 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 24/30; lotes=66
+[RTN] rtn/treino > epoca 24/30, lote 25/66: loss=0.5224 (classification=0.2114, bbox_regression=0.3110), lr=2.91e-04
+[RTN] rtn/treino > epoca 24/30, lote 50/66: loss=0.6585 (classification=0.3212, bbox_regression=0.3373), lr=2.62e-04
+[RTN] rtn/treino > fim da epoca 24/30: loss_medio=0.6912, LOSS_CLASSIFICATION=0.3669, LOSS_BBOX_REGRESSION=0.3242, BOXES=826.0000, lotes=66/66 (nao finitos=0), lr=2.44e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2520 MiB
+[RTN] tracker > rodada 24 cliente 3: treino=9.9s (9.9s/epoca), VRAM pico=2520 MiB, RAM pico=5591 MiB, energia GPU=2106 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 24/30; lotes=62
+[RTN] rtn/treino > epoca 24/30, lote 25/62: loss=0.7044 (classification=0.3289, bbox_regression=0.3755), lr=2.89e-04
+[RTN] rtn/treino > epoca 24/30, lote 50/62: loss=0.7171 (classification=0.3232, bbox_regression=0.3940), lr=2.58e-04
+[RTN] rtn/treino > fim da epoca 24/30: loss_medio=0.7344, LOSS_CLASSIFICATION=0.3853, LOSS_BBOX_REGRESSION=0.3490, BOXES=3240.0000, lotes=62/62 (nao finitos=0), lr=2.44e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2641 MiB
+[RTN] tracker > rodada 24 cliente 4: treino=9.4s (9.4s/epoca), VRAM pico=2641 MiB, RAM pico=5573 MiB, energia GPU=2045 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 24 servidor: agregacao=0.04s, RAM pico=5315 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=34.85 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=8, acertos(IoU 0.1)=8
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=38, acertos(IoU 0.1)=22
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=47, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=25, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=36, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=33, acertos(IoU 0.1)=26
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=20, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 24: PRECISION=0.7797, RECALL=0.9020, F1=0.8364, AP_TESE=0.8425, AP_VOC=0.9169, AP50=0.6745, F1_IOU50=0.7030, THRESHOLD=0.5000, PREDICTIONS=354.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8446
+[RTN] fl/ckpt > sem melhora: AP atual=0.9169, melhor=0.9205 (rodada 23)
+[RTN] fl/srv > rodada 24/30 concluida em 46s; loss_treino=0.7692, F1_val=0.8364, AP_VOC_val=0.9169
+[RTN] fl/srv > ===== rodada 25/30 =====
+[RTN] rtn/treino > inicio da epoca 25/30; lotes=42
+[RTN] rtn/treino > epoca 25/30, lote 25/42: loss=0.7541 (classification=0.3791, bbox_regression=0.3750), lr=2.03e-04
+[RTN] rtn/treino > fim da epoca 25/30: loss_medio=0.7197, LOSS_CLASSIFICATION=0.3562, LOSS_BBOX_REGRESSION=0.3635, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.78e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2548 MiB
+[RTN] tracker > rodada 25 cliente 0: treino=6.4s (6.4s/epoca), VRAM pico=2548 MiB, RAM pico=5594 MiB, energia GPU=1400 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 25/30; lotes=38
+[RTN] rtn/treino > epoca 25/30, lote 25/38: loss=0.7642 (classification=0.4013, bbox_regression=0.3629), lr=1.99e-04
+[RTN] rtn/treino > fim da epoca 25/30: loss_medio=0.8515, LOSS_CLASSIFICATION=0.4805, LOSS_BBOX_REGRESSION=0.3710, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.78e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2588 MiB
+[RTN] tracker > rodada 25 cliente 1: treino=5.7s (5.7s/epoca), VRAM pico=2588 MiB, RAM pico=5614 MiB, energia GPU=1246 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 25/30; lotes=70
+[RTN] rtn/treino > epoca 25/30, lote 25/70: loss=0.9682 (classification=0.5707, bbox_regression=0.3974), lr=2.19e-04
+[RTN] rtn/treino > epoca 25/30, lote 50/70: loss=0.8331 (classification=0.4339, bbox_regression=0.3993), lr=1.96e-04
+[RTN] rtn/treino > fim da epoca 25/30: loss_medio=0.8691, LOSS_CLASSIFICATION=0.4913, LOSS_BBOX_REGRESSION=0.3777, BOXES=5802.0000, lotes=70/70 (nao finitos=0), lr=1.78e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2634 MiB
+[RTN] tracker > rodada 25 cliente 2: treino=10.6s (10.6s/epoca), VRAM pico=2634 MiB, RAM pico=5604 MiB, energia GPU=2315 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 25/30; lotes=66
+[RTN] rtn/treino > epoca 25/30, lote 25/66: loss=0.5128 (classification=0.1843, bbox_regression=0.3285), lr=2.18e-04
+[RTN] rtn/treino > epoca 25/30, lote 50/66: loss=0.6391 (classification=0.2795, bbox_regression=0.3596), lr=1.93e-04
+[RTN] rtn/treino > fim da epoca 25/30: loss_medio=0.6270, LOSS_CLASSIFICATION=0.3039, LOSS_BBOX_REGRESSION=0.3230, BOXES=857.0000, lotes=66/66 (nao finitos=0), lr=1.78e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2524 MiB
+[RTN] tracker > rodada 25 cliente 3: treino=9.6s (9.6s/epoca), VRAM pico=2524 MiB, RAM pico=5528 MiB, energia GPU=2015 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 25/30; lotes=62
+[RTN] rtn/treino > epoca 25/30, lote 25/62: loss=0.7081 (classification=0.3633, bbox_regression=0.3449), lr=2.16e-04
+[RTN] rtn/treino > epoca 25/30, lote 50/62: loss=0.6455 (classification=0.3015, bbox_regression=0.3441), lr=1.90e-04
+[RTN] rtn/treino > fim da epoca 25/30: loss_medio=0.7209, LOSS_CLASSIFICATION=0.3770, LOSS_BBOX_REGRESSION=0.3438, BOXES=3218.0000, lotes=62/62 (nao finitos=0), lr=1.78e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2647 MiB
+[RTN] tracker > rodada 25 cliente 4: treino=9.1s (9.1s/epoca), VRAM pico=2647 MiB, RAM pico=5567 MiB, energia GPU=2030 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 25 servidor: agregacao=0.04s, RAM pico=5322 MiB (+51; modelos em memoria=969 MiB), comunicacao acumulada=36.30 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=9, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=10, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=41, acertos(IoU 0.1)=23
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=48, acertos(IoU 0.1)=31
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=26, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=37, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=34, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=10, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=9, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=19, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=12
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 25: PRECISION=0.7609, RECALL=0.9150, F1=0.8309, AP_TESE=0.8500, AP_VOC=0.9128, AP50=0.6738, F1_IOU50=0.6973, THRESHOLD=0.5000, PREDICTIONS=368.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8439
+[RTN] fl/ckpt > sem melhora: AP atual=0.9128, melhor=0.9205 (rodada 23)
+[RTN] fl/srv > rodada 25/30 concluida em 44s; loss_treino=0.7536, F1_val=0.8309, AP_VOC_val=0.9128
+[RTN] fl/srv > ===== rodada 26/30 =====
+[RTN] rtn/treino > inicio da epoca 26/30; lotes=42
+[RTN] rtn/treino > epoca 26/30, lote 25/42: loss=0.6487 (classification=0.3160, bbox_regression=0.3328), lr=1.43e-04
+[RTN] rtn/treino > fim da epoca 26/30: loss_medio=0.7202, LOSS_CLASSIFICATION=0.3552, LOSS_BBOX_REGRESSION=0.3650, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.22e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2548 MiB
+[RTN] tracker > rodada 26 cliente 0: treino=6.3s (6.3s/epoca), VRAM pico=2548 MiB, RAM pico=5592 MiB, energia GPU=1393 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 26/30; lotes=38
+[RTN] rtn/treino > epoca 26/30, lote 25/38: loss=0.7791 (classification=0.4160, bbox_regression=0.3631), lr=1.39e-04
+[RTN] rtn/treino > fim da epoca 26/30: loss_medio=0.8542, LOSS_CLASSIFICATION=0.4835, LOSS_BBOX_REGRESSION=0.3707, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.22e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2588 MiB
+[RTN] tracker > rodada 26 cliente 1: treino=6.0s (6.0s/epoca), VRAM pico=2588 MiB, RAM pico=5618 MiB, energia GPU=1307 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 26/30; lotes=70
+[RTN] rtn/treino > epoca 26/30, lote 25/70: loss=0.7534 (classification=0.3984, bbox_regression=0.3550), lr=1.56e-04
+[RTN] rtn/treino > epoca 26/30, lote 50/70: loss=0.7745 (classification=0.4096, bbox_regression=0.3649), lr=1.36e-04
+[RTN] rtn/treino > fim da epoca 26/30: loss_medio=0.8280, LOSS_CLASSIFICATION=0.4501, LOSS_BBOX_REGRESSION=0.3778, BOXES=5754.0000, lotes=70/70 (nao finitos=0), lr=1.22e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2638 MiB
+[RTN] tracker > rodada 26 cliente 2: treino=10.3s (10.3s/epoca), VRAM pico=2638 MiB, RAM pico=5577 MiB, energia GPU=2281 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 26/30; lotes=66
+[RTN] rtn/treino > epoca 26/30, lote 25/66: loss=0.5671 (classification=0.2305, bbox_regression=0.3366), lr=1.55e-04
+[RTN] rtn/treino > epoca 26/30, lote 50/66: loss=0.5893 (classification=0.2510, bbox_regression=0.3383), lr=1.34e-04
+[RTN] rtn/treino > fim da epoca 26/30: loss_medio=0.6006, LOSS_CLASSIFICATION=0.2866, LOSS_BBOX_REGRESSION=0.3140, BOXES=854.0000, lotes=66/66 (nao finitos=0), lr=1.22e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2523 MiB
+[RTN] tracker > rodada 26 cliente 3: treino=9.7s (9.7s/epoca), VRAM pico=2523 MiB, RAM pico=5602 MiB, energia GPU=2029 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 26/30; lotes=62
+[RTN] rtn/treino > epoca 26/30, lote 25/62: loss=0.9095 (classification=0.5317, bbox_regression=0.3777), lr=1.54e-04
+[RTN] rtn/treino > epoca 26/30, lote 50/62: loss=0.5695 (classification=0.2354, bbox_regression=0.3341), lr=1.32e-04
+[RTN] rtn/treino > fim da epoca 26/30: loss_medio=0.6950, LOSS_CLASSIFICATION=0.3442, LOSS_BBOX_REGRESSION=0.3507, BOXES=3237.0000, lotes=62/62 (nao finitos=0), lr=1.22e-04
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2645 MiB
+[RTN] tracker > rodada 26 cliente 4: treino=9.4s (9.4s/epoca), VRAM pico=2645 MiB, RAM pico=5626 MiB, energia GPU=2079 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 26 servidor: agregacao=0.03s, RAM pico=5325 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=37.75 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=9, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=11, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=35, acertos(IoU 0.1)=23
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=46, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=26, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=35, acertos(IoU 0.1)=29
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=35, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=20, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=17, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 26: PRECISION=0.7787, RECALL=0.9085, F1=0.8386, AP_TESE=0.8475, AP_VOC=0.9144, AP50=0.6527, F1_IOU50=0.6998, THRESHOLD=0.5000, PREDICTIONS=357.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8477
+[RTN] fl/ckpt > sem melhora: AP atual=0.9144, melhor=0.9205 (rodada 23)
+[RTN] fl/srv > rodada 26/30 concluida em 44s; loss_treino=0.7316, F1_val=0.8386, AP_VOC_val=0.9144
+[RTN] fl/srv > ===== rodada 27/30 =====
+[RTN] rtn/treino > inicio da epoca 27/30; lotes=42
+[RTN] rtn/treino > epoca 27/30, lote 25/42: loss=0.6437 (classification=0.2958, bbox_regression=0.3479), lr=9.38e-05
+[RTN] rtn/treino > fim da epoca 27/30: loss_medio=0.7146, LOSS_CLASSIFICATION=0.3504, LOSS_BBOX_REGRESSION=0.3642, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=7.74e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2548 MiB
+[RTN] tracker > rodada 27 cliente 0: treino=6.6s (6.6s/epoca), VRAM pico=2548 MiB, RAM pico=5599 MiB, energia GPU=1438 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 27/30; lotes=38
+[RTN] rtn/treino > epoca 27/30, lote 25/38: loss=0.8975 (classification=0.5206, bbox_regression=0.3768), lr=9.12e-05
+[RTN] rtn/treino > fim da epoca 27/30: loss_medio=0.8556, LOSS_CLASSIFICATION=0.4838, LOSS_BBOX_REGRESSION=0.3718, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=7.74e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2590 MiB
+[RTN] tracker > rodada 27 cliente 1: treino=6.1s (6.1s/epoca), VRAM pico=2590 MiB, RAM pico=5574 MiB, energia GPU=1349 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 27/30; lotes=70
+[RTN] rtn/treino > epoca 27/30, lote 25/70: loss=0.7816 (classification=0.4188, bbox_regression=0.3628), lr=1.04e-04
+[RTN] rtn/treino > epoca 27/30, lote 50/70: loss=0.7017 (classification=0.3706, bbox_regression=0.3310), lr=8.88e-05
+[RTN] rtn/treino > fim da epoca 27/30: loss_medio=0.8348, LOSS_CLASSIFICATION=0.4571, LOSS_BBOX_REGRESSION=0.3777, BOXES=5774.0000, lotes=70/70 (nao finitos=0), lr=7.74e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2638 MiB
+[RTN] tracker > rodada 27 cliente 2: treino=10.6s (10.6s/epoca), VRAM pico=2638 MiB, RAM pico=5557 MiB, energia GPU=2356 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 27/30; lotes=66
+[RTN] rtn/treino > epoca 27/30, lote 25/66: loss=0.4802 (classification=0.2213, bbox_regression=0.2589), lr=1.03e-04
+[RTN] rtn/treino > epoca 27/30, lote 50/66: loss=0.6625 (classification=0.3174, bbox_regression=0.3451), lr=8.70e-05
+[RTN] rtn/treino > fim da epoca 27/30: loss_medio=0.6373, LOSS_CLASSIFICATION=0.3191, LOSS_BBOX_REGRESSION=0.3182, BOXES=826.0000, lotes=66/66 (nao finitos=0), lr=7.74e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2523 MiB
+[RTN] tracker > rodada 27 cliente 3: treino=9.8s (9.8s/epoca), VRAM pico=2523 MiB, RAM pico=5485 MiB, energia GPU=2080 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 27/30; lotes=62
+[RTN] rtn/treino > epoca 27/30, lote 25/62: loss=0.5856 (classification=0.2587, bbox_regression=0.3269), lr=1.02e-04
+[RTN] rtn/treino > epoca 27/30, lote 50/62: loss=0.7334 (classification=0.3784, bbox_regression=0.3549), lr=8.50e-05
+[RTN] rtn/treino > fim da epoca 27/30: loss_medio=0.7391, LOSS_CLASSIFICATION=0.3908, LOSS_BBOX_REGRESSION=0.3483, BOXES=3192.0000, lotes=62/62 (nao finitos=0), lr=7.74e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2650 MiB
+[RTN] tracker > rodada 27 cliente 4: treino=9.2s (9.2s/epoca), VRAM pico=2650 MiB, RAM pico=5585 MiB, energia GPU=2028 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 27 servidor: agregacao=0.04s, RAM pico=5317 MiB (+61; modelos em memoria=969 MiB), comunicacao acumulada=39.20 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=9, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=9, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=37, acertos(IoU 0.1)=23
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=49, acertos(IoU 0.1)=31
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=26, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=10, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=37, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=34, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=19, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=17, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 27: PRECISION=0.7827, RECALL=0.9183, F1=0.8451, AP_TESE=0.8547, AP_VOC=0.9165, AP50=0.6509, F1_IOU50=0.6977, THRESHOLD=0.5000, PREDICTIONS=359.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5000, F1_BEST_THRESHOLD=0.8451
+[RTN] fl/ckpt > sem melhora: AP atual=0.9165, melhor=0.9205 (rodada 23)
+[RTN] fl/srv > rodada 27/30 concluida em 45s; loss_treino=0.7513, F1_val=0.8451, AP_VOC_val=0.9165
+[RTN] fl/srv > ===== rodada 28/30 =====
+[RTN] rtn/treino > inicio da epoca 28/30; lotes=42
+[RTN] rtn/treino > epoca 28/30, lote 25/42: loss=0.7545 (classification=0.3645, bbox_regression=0.3901), lr=5.68e-05
+[RTN] rtn/treino > fim da epoca 28/30: loss_medio=0.7254, LOSS_CLASSIFICATION=0.3605, LOSS_BBOX_REGRESSION=0.3649, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=4.53e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2548 MiB
+[RTN] tracker > rodada 28 cliente 0: treino=6.5s (6.5s/epoca), VRAM pico=2548 MiB, RAM pico=5616 MiB, energia GPU=1416 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 28/30; lotes=38
+[RTN] rtn/treino > epoca 28/30, lote 25/38: loss=0.8612 (classification=0.4883, bbox_regression=0.3729), lr=5.49e-05
+[RTN] rtn/treino > fim da epoca 28/30: loss_medio=0.8745, LOSS_CLASSIFICATION=0.5034, LOSS_BBOX_REGRESSION=0.3711, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=4.53e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2591 MiB
+[RTN] tracker > rodada 28 cliente 1: treino=6.2s (6.2s/epoca), VRAM pico=2591 MiB, RAM pico=5622 MiB, energia GPU=1310 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 28/30; lotes=70
+[RTN] rtn/treino > epoca 28/30, lote 25/70: loss=0.8154 (classification=0.4325, bbox_regression=0.3829), lr=6.45e-05
+[RTN] rtn/treino > epoca 28/30, lote 50/70: loss=0.7195 (classification=0.3210, bbox_regression=0.3985), lr=5.32e-05
+[RTN] rtn/treino > fim da epoca 28/30: loss_medio=0.8298, LOSS_CLASSIFICATION=0.4485, LOSS_BBOX_REGRESSION=0.3813, BOXES=5826.0000, lotes=70/70 (nao finitos=0), lr=4.53e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2634 MiB
+[RTN] tracker > rodada 28 cliente 2: treino=10.7s (10.7s/epoca), VRAM pico=2634 MiB, RAM pico=5589 MiB, energia GPU=2318 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 28/30; lotes=66
+[RTN] rtn/treino > epoca 28/30, lote 25/66: loss=0.6385 (classification=0.3168, bbox_regression=0.3218), lr=6.38e-05
+[RTN] rtn/treino > epoca 28/30, lote 50/66: loss=0.6586 (classification=0.3347, bbox_regression=0.3240), lr=5.19e-05
+[RTN] rtn/treino > fim da epoca 28/30: loss_medio=0.6447, LOSS_CLASSIFICATION=0.3190, LOSS_BBOX_REGRESSION=0.3258, BOXES=875.0000, lotes=66/66 (nao finitos=0), lr=4.53e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2522 MiB
+[RTN] tracker > rodada 28 cliente 3: treino=9.8s (9.8s/epoca), VRAM pico=2522 MiB, RAM pico=5591 MiB, energia GPU=2060 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 28/30; lotes=62
+[RTN] rtn/treino > epoca 28/30, lote 25/62: loss=4.1568 (classification=3.9012, bbox_regression=0.2556), lr=6.30e-05
+[RTN] rtn/treino > epoca 28/30, lote 50/62: loss=0.5980 (classification=0.2735, bbox_regression=0.3245), lr=5.05e-05
+[RTN] rtn/treino > fim da epoca 28/30: loss_medio=0.7210, LOSS_CLASSIFICATION=0.3742, LOSS_BBOX_REGRESSION=0.3468, BOXES=3213.0000, lotes=62/62 (nao finitos=0), lr=4.53e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2646 MiB
+[RTN] tracker > rodada 28 cliente 4: treino=9.3s (9.3s/epoca), VRAM pico=2646 MiB, RAM pico=5612 MiB, energia GPU=2058 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 28 servidor: agregacao=0.04s, RAM pico=5321 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=40.66 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=6, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=10, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=34, acertos(IoU 0.1)=22
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=44, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=26, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=10, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=32, acertos(IoU 0.1)=28
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=34, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=5
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=19, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=17, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 28: PRECISION=0.7913, RECALL=0.8922, F1=0.8387, AP_TESE=0.8324, AP_VOC=0.9129, AP50=0.6610, F1_IOU50=0.7035, THRESHOLD=0.5000, PREDICTIONS=345.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8458
+[RTN] fl/ckpt > sem melhora: AP atual=0.9129, melhor=0.9205 (rodada 23)
+[RTN] fl/srv > rodada 28/30 concluida em 45s; loss_treino=0.7519, F1_val=0.8387, AP_VOC_val=0.9129
+[RTN] fl/srv > ===== rodada 29/30 =====
+[RTN] rtn/treino > inicio da epoca 29/30; lotes=42
+[RTN] rtn/treino > epoca 29/30, lote 25/42: loss=0.6713 (classification=0.3222, bbox_regression=0.3491), lr=3.22e-05
+[RTN] rtn/treino > fim da epoca 29/30: loss_medio=0.7267, LOSS_CLASSIFICATION=0.3616, LOSS_BBOX_REGRESSION=0.3651, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=2.59e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2548 MiB
+[RTN] tracker > rodada 29 cliente 0: treino=6.6s (6.6s/epoca), VRAM pico=2548 MiB, RAM pico=5638 MiB, energia GPU=1427 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 29/30; lotes=38
+[RTN] rtn/treino > epoca 29/30, lote 25/38: loss=1.0854 (classification=0.6613, bbox_regression=0.4241), lr=3.11e-05
+[RTN] rtn/treino > fim da epoca 29/30: loss_medio=0.8632, LOSS_CLASSIFICATION=0.4879, LOSS_BBOX_REGRESSION=0.3753, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=2.59e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2592 MiB
+[RTN] tracker > rodada 29 cliente 1: treino=5.9s (5.9s/epoca), VRAM pico=2592 MiB, RAM pico=5592 MiB, energia GPU=1280 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 29/30; lotes=70
+[RTN] rtn/treino > epoca 29/30, lote 25/70: loss=0.6804 (classification=0.3181, bbox_regression=0.3623), lr=3.69e-05
+[RTN] rtn/treino > epoca 29/30, lote 50/70: loss=0.9289 (classification=0.5381, bbox_regression=0.3908), lr=3.01e-05
+[RTN] rtn/treino > fim da epoca 29/30: loss_medio=0.8256, LOSS_CLASSIFICATION=0.4480, LOSS_BBOX_REGRESSION=0.3776, BOXES=5770.0000, lotes=70/70 (nao finitos=0), lr=2.59e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2638 MiB
+[RTN] tracker > rodada 29 cliente 2: treino=10.5s (10.5s/epoca), VRAM pico=2638 MiB, RAM pico=5524 MiB, energia GPU=2270 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 29/30; lotes=66
+[RTN] rtn/treino > epoca 29/30, lote 25/66: loss=1.0101 (classification=0.6180, bbox_regression=0.3921), lr=3.65e-05
+[RTN] rtn/treino > epoca 29/30, lote 50/66: loss=0.7844 (classification=0.3923, bbox_regression=0.3921), lr=2.94e-05
+[RTN] rtn/treino > fim da epoca 29/30: loss_medio=0.6704, LOSS_CLASSIFICATION=0.3531, LOSS_BBOX_REGRESSION=0.3174, BOXES=846.0000, lotes=66/66 (nao finitos=0), lr=2.59e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2522 MiB
+[RTN] tracker > rodada 29 cliente 3: treino=10.0s (10.0s/epoca), VRAM pico=2522 MiB, RAM pico=5523 MiB, energia GPU=2099 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 29/30; lotes=62
+[RTN] rtn/treino > epoca 29/30, lote 25/62: loss=0.5971 (classification=0.2583, bbox_regression=0.3388), lr=3.60e-05
+[RTN] rtn/treino > epoca 29/30, lote 50/62: loss=0.8342 (classification=0.4820, bbox_regression=0.3522), lr=2.87e-05
+[RTN] rtn/treino > fim da epoca 29/30: loss_medio=0.6962, LOSS_CLASSIFICATION=0.3507, LOSS_BBOX_REGRESSION=0.3455, BOXES=3197.0000, lotes=62/62 (nao finitos=0), lr=2.59e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2644 MiB
+[RTN] tracker > rodada 29 cliente 4: treino=9.6s (9.6s/epoca), VRAM pico=2644 MiB, RAM pico=5543 MiB, energia GPU=2084 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 29 servidor: agregacao=0.04s, RAM pico=5326 MiB (+68; modelos em memoria=969 MiB), comunicacao acumulada=42.11 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=10, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=10, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=37, acertos(IoU 0.1)=22
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=47, acertos(IoU 0.1)=32
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=26, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=36, acertos(IoU 0.1)=29
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=34, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=8, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=15, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=19, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=17, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 29: PRECISION=0.7778, RECALL=0.9150, F1=0.8408, AP_TESE=0.8527, AP_VOC=0.9139, AP50=0.6663, F1_IOU50=0.7117, THRESHOLD=0.5000, PREDICTIONS=360.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8452
+[RTN] fl/ckpt > sem melhora: AP atual=0.9139, melhor=0.9205 (rodada 23)
+[RTN] fl/srv > rodada 29/30 concluida em 46s; loss_treino=0.7501, F1_val=0.8408, AP_VOC_val=0.9139
+[RTN] fl/srv > ===== rodada 30/30 =====
+[RTN] rtn/treino > inicio da epoca 30/30; lotes=42
+[RTN] rtn/treino > epoca 30/30, lote 25/42: loss=0.7388 (classification=0.3889, bbox_regression=0.3499), lr=2.05e-05
+[RTN] rtn/treino > fim da epoca 30/30: loss_medio=0.7299, LOSS_CLASSIFICATION=0.3641, LOSS_BBOX_REGRESSION=0.3658, BOXES=1952.0000, lotes=42/42 (nao finitos=0), lr=1.94e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2547 MiB
+[RTN] tracker > rodada 30 cliente 0: treino=6.6s (6.6s/epoca), VRAM pico=2547 MiB, RAM pico=5658 MiB, energia GPU=1431 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 30/30; lotes=38
+[RTN] rtn/treino > epoca 30/30, lote 25/38: loss=0.9538 (classification=0.5658, bbox_regression=0.3880), lr=2.02e-05
+[RTN] rtn/treino > fim da epoca 30/30: loss_medio=0.8840, LOSS_CLASSIFICATION=0.5111, LOSS_BBOX_REGRESSION=0.3729, BOXES=2064.0000, lotes=38/38 (nao finitos=0), lr=1.94e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2588 MiB
+[RTN] tracker > rodada 30 cliente 1: treino=6.1s (6.1s/epoca), VRAM pico=2588 MiB, RAM pico=5556 MiB, energia GPU=1338 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 30/30; lotes=70
+[RTN] rtn/treino > epoca 30/30, lote 25/70: loss=0.7948 (classification=0.4199, bbox_regression=0.3748), lr=2.21e-05
+[RTN] rtn/treino > epoca 30/30, lote 50/70: loss=0.7909 (classification=0.4491, bbox_regression=0.3418), lr=1.99e-05
+[RTN] rtn/treino > fim da epoca 30/30: loss_medio=0.8969, LOSS_CLASSIFICATION=0.5246, LOSS_BBOX_REGRESSION=0.3723, BOXES=5760.0000, lotes=70/70 (nao finitos=0), lr=1.94e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2636 MiB
+[RTN] tracker > rodada 30 cliente 2: treino=10.7s (10.7s/epoca), VRAM pico=2636 MiB, RAM pico=5573 MiB, energia GPU=2291 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 30/30; lotes=66
+[RTN] rtn/treino > epoca 30/30, lote 25/66: loss=0.6032 (classification=0.2836, bbox_regression=0.3196), lr=2.19e-05
+[RTN] rtn/treino > epoca 30/30, lote 50/66: loss=0.6492 (classification=0.3070, bbox_regression=0.3422), lr=1.98e-05
+[RTN] rtn/treino > fim da epoca 30/30: loss_medio=0.6690, LOSS_CLASSIFICATION=0.3504, LOSS_BBOX_REGRESSION=0.3186, BOXES=854.0000, lotes=66/66 (nao finitos=0), lr=1.94e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2520 MiB
+[RTN] tracker > rodada 30 cliente 3: treino=10.0s (10.0s/epoca), VRAM pico=2520 MiB, RAM pico=5664 MiB, energia GPU=2123 J, download=145.2 MB, upload=145.2 MB
+[RTN] rtn/treino > inicio da epoca 30/30; lotes=62
+[RTN] rtn/treino > epoca 30/30, lote 25/62: loss=0.6590 (classification=0.3049, bbox_regression=0.3541), lr=2.17e-05
+[RTN] rtn/treino > epoca 30/30, lote 50/62: loss=0.6724 (classification=0.3269, bbox_regression=0.3455), lr=1.97e-05
+[RTN] rtn/treino > fim da epoca 30/30: loss_medio=0.6680, LOSS_CLASSIFICATION=0.3239, LOSS_BBOX_REGRESSION=0.3440, BOXES=3236.0000, lotes=62/62 (nao finitos=0), lr=1.94e-05
+[RTN] rtn/treino > memoria CUDA: alocada=451 MiB, pico=2651 MiB
+[RTN] tracker > rodada 30 cliente 4: treino=9.3s (9.3s/epoca), VRAM pico=2651 MiB, RAM pico=5631 MiB, energia GPU=2034 J, download=145.2 MB, upload=145.2 MB
+[RTN] tracker > rodada 30 servidor: agregacao=0.03s, RAM pico=5327 MiB (+0; modelos em memoria=969 MiB), comunicacao acumulada=43.56 GB
+[RTN] rtn/aval > validacao c0 1/1: arquivo=S4F2.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c1 1/2: arquivo=S5F24.jpg, anotadas=17, predicoes>=0.5=9, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c1 2/2: arquivo=S5F7.jpg, anotadas=6, predicoes>=0.5=10, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c2 1/8: arquivo=S3F4.jpg, anotadas=24, predicoes>=0.5=41, acertos(IoU 0.1)=23
+[RTN] rtn/aval > validacao c2 2/8: arquivo=S7F11.jpg, anotadas=4, predicoes>=0.5=6, acertos(IoU 0.1)=4
+[RTN] rtn/aval > validacao c2 3/8: arquivo=S3F20.jpg, anotadas=40, predicoes>=0.5=47, acertos(IoU 0.1)=30
+[RTN] rtn/aval > validacao c2 4/8: arquivo=S7F19.jpg, anotadas=19, predicoes>=0.5=26, acertos(IoU 0.1)=19
+[RTN] rtn/aval > validacao c2 5/8: arquivo=S7F5.jpg, anotadas=9, predicoes>=0.5=11, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 6/8: arquivo=S7F9.jpg, anotadas=9, predicoes>=0.5=13, acertos(IoU 0.1)=9
+[RTN] rtn/aval > validacao c2 7/8: arquivo=S7F23.jpg, anotadas=30, predicoes>=0.5=38, acertos(IoU 0.1)=29
+[RTN] rtn/aval > validacao c2 8/8: arquivo=S3F12.jpg, anotadas=30, predicoes>=0.5=34, acertos(IoU 0.1)=27
+[RTN] rtn/aval > validacao c3 1/5: arquivo=S1F2.jpg, anotadas=14, predicoes>=0.5=13, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c3 2/5: arquivo=S1F18.jpg, anotadas=7, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > validacao c3 3/5: arquivo=S6F6.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > validacao c3 4/5: arquivo=S1F12.jpg, anotadas=22, predicoes>=0.5=21, acertos(IoU 0.1)=21
+[RTN] rtn/aval > validacao c3 5/5: arquivo=S6F19.jpg, anotadas=6, predicoes>=0.5=9, acertos(IoU 0.1)=6
+[RTN] rtn/aval > validacao c4 1/4: arquivo=S2F18.jpg, anotadas=13, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 2/4: arquivo=S8F18.jpg, anotadas=13, predicoes>=0.5=19, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 3/4: arquivo=S2F16.jpg, anotadas=14, predicoes>=0.5=16, acertos(IoU 0.1)=13
+[RTN] rtn/aval > validacao c4 4/4: arquivo=S2F19.jpg, anotadas=14, predicoes>=0.5=17, acertos(IoU 0.1)=14
+[RTN] fl/valid > rodada 30: PRECISION=0.7582, RECALL=0.9118, F1=0.8279, AP_TESE=0.8469, AP_VOC=0.9101, AP50=0.6581, F1_IOU50=0.6884, THRESHOLD=0.5000, PREDICTIONS=368.0000, GROUND_TRUTH=306.0000, BEST_THRESHOLD=0.5500, F1_BEST_THRESHOLD=0.8426
+[RTN] fl/ckpt > sem melhora: AP atual=0.9101, melhor=0.9205 (rodada 23)
+[RTN] fl/srv > rodada 30/30 concluida em 45s; loss_treino=0.7647, F1_val=0.8279, AP_VOC_val=0.9101
+[RTN] OK: treino federado (fedbn) | 1353.7s
+[RTN] fl/teste > avaliacao final no conjunto de teste
+[RTN] fl/ckpt > checkpoint da rodada 23 com limiar 0.60
+[RTN] rtn/aval > teste c0 1/2: arquivo=S4F3.jpg, anotadas=11, predicoes>=0.5=12, acertos(IoU 0.1)=11
+[RTN] rtn/aval > teste c0 2/2: arquivo=S4F24.jpg, anotadas=14, predicoes>=0.5=17, acertos(IoU 0.1)=13
+[RTN] rtn/aval > teste c1 1/4: arquivo=S5F11.jpg, anotadas=22, predicoes>=0.5=38, acertos(IoU 0.1)=20
+[RTN] rtn/aval > teste c1 2/4: arquivo=S5F4.jpg, anotadas=5, predicoes>=0.5=8, acertos(IoU 0.1)=5
+[RTN] rtn/aval > teste c1 3/4: arquivo=S5F12.jpg, anotadas=7, predicoes>=0.5=12, acertos(IoU 0.1)=6
+[RTN] rtn/aval > teste c1 4/4: arquivo=S5F15.jpg, anotadas=8, predicoes>=0.5=12, acertos(IoU 0.1)=8
+[RTN] rtn/aval > teste c2 1/7: arquivo=S3F8.jpg, anotadas=36, predicoes>=0.5=49, acertos(IoU 0.1)=34
+[RTN] rtn/aval > teste c2 2/7: arquivo=S7F13.jpg, anotadas=17, predicoes>=0.5=21, acertos(IoU 0.1)=16
+[RTN] rtn/aval > teste c2 3/7: arquivo=S7F20.jpg, anotadas=26, predicoes>=0.5=32, acertos(IoU 0.1)=26
+[RTN] rtn/aval > teste c2 4/7: arquivo=S3F11.jpg, anotadas=44, predicoes>=0.5=55, acertos(IoU 0.1)=36
+[RTN] rtn/aval > teste c2 5/7: arquivo=S3F9.jpg, anotadas=44, predicoes>=0.5=57, acertos(IoU 0.1)=40
+[RTN] rtn/aval > teste c2 6/7: arquivo=S7F15.jpg, anotadas=10, predicoes>=0.5=13, acertos(IoU 0.1)=10
+[RTN] rtn/aval > teste c2 7/7: arquivo=S3F15.jpg, anotadas=34, predicoes>=0.5=30, acertos(IoU 0.1)=25
+[RTN] rtn/aval > teste c3 1/12: arquivo=S1F24.jpg, anotadas=5, predicoes>=0.5=5, acertos(IoU 0.1)=5
+[RTN] rtn/aval > teste c3 2/12: arquivo=S1F16.jpg, anotadas=10, predicoes>=0.5=12, acertos(IoU 0.1)=10
+[RTN] rtn/aval > teste c3 3/12: arquivo=S6F14.jpg, anotadas=1, predicoes>=0.5=1, acertos(IoU 0.1)=1
+[RTN] rtn/aval > teste c3 4/12: arquivo=S1F17.jpg, anotadas=18, predicoes>=0.5=18, acertos(IoU 0.1)=16
+[RTN] rtn/aval > teste c3 5/12: arquivo=S1F7.jpg, anotadas=13, predicoes>=0.5=13, acertos(IoU 0.1)=12
+[RTN] rtn/aval > teste c3 6/12: arquivo=S6F16.jpg, anotadas=1, predicoes>=0.5=3, acertos(IoU 0.1)=1
+[RTN] rtn/aval > teste c3 7/12: arquivo=S1F23.jpg, anotadas=13, predicoes>=0.5=13, acertos(IoU 0.1)=13
+[RTN] rtn/aval > teste c3 8/12: arquivo=S1F20.jpg, anotadas=9, predicoes>=0.5=9, acertos(IoU 0.1)=9
+[RTN] rtn/aval > teste c3 9/12: arquivo=S6F17.jpg, anotadas=1, predicoes>=0.5=2, acertos(IoU 0.1)=1
+[RTN] rtn/aval > teste c3 10/12: arquivo=S1F15.jpg, anotadas=15, predicoes>=0.5=15, acertos(IoU 0.1)=15
+[RTN] rtn/aval > teste c3 11/12: arquivo=S6F18.jpg, anotadas=2, predicoes>=0.5=4, acertos(IoU 0.1)=2
+[RTN] rtn/aval > teste c3 12/12: arquivo=S6F13.jpg, anotadas=6, predicoes>=0.5=4, acertos(IoU 0.1)=3
+[RTN] rtn/aval > teste c4 1/15: arquivo=S2F7.jpg, anotadas=30, predicoes>=0.5=31, acertos(IoU 0.1)=28
+[RTN] rtn/aval > teste c4 2/15: arquivo=S2F20.jpg, anotadas=14, predicoes>=0.5=14, acertos(IoU 0.1)=13
+[RTN] rtn/aval > teste c4 3/15: arquivo=S8F10.jpg, anotadas=8, predicoes>=0.5=7, acertos(IoU 0.1)=7
+[RTN] rtn/aval > teste c4 4/15: arquivo=S2F10.jpg, anotadas=23, predicoes>=0.5=24, acertos(IoU 0.1)=21
+[RTN] rtn/aval > teste c4 5/15: arquivo=S2F6.jpg, anotadas=16, predicoes>=0.5=14, acertos(IoU 0.1)=14
+[RTN] rtn/aval > teste c4 6/15: arquivo=S2F11.jpg, anotadas=10, predicoes>=0.5=11, acertos(IoU 0.1)=10
+[RTN] rtn/aval > teste c4 7/15: arquivo=S2F25.jpg, anotadas=17, predicoes>=0.5=20, acertos(IoU 0.1)=17
+[RTN] rtn/aval > teste c4 8/15: arquivo=S8F2.jpg, anotadas=7, predicoes>=0.5=11, acertos(IoU 0.1)=7
+[RTN] rtn/aval > teste c4 9/15: arquivo=S8F9.jpg, anotadas=3, predicoes>=0.5=3, acertos(IoU 0.1)=3
+[RTN] rtn/aval > teste c4 10/15: arquivo=S2F17.jpg, anotadas=11, predicoes>=0.5=13, acertos(IoU 0.1)=11
+[RTN] rtn/aval > teste c4 11/15: arquivo=S2F23.jpg, anotadas=22, predicoes>=0.5=26, acertos(IoU 0.1)=22
+[RTN] rtn/aval > teste c4 12/15: arquivo=S8F8.jpg, anotadas=2, predicoes>=0.5=4, acertos(IoU 0.1)=2
+[RTN] rtn/aval > teste c4 13/15: arquivo=S8F21.jpg, anotadas=26, predicoes>=0.5=27, acertos(IoU 0.1)=22
+[RTN] rtn/aval > teste c4 14/15: arquivo=S2F12.jpg, anotadas=25, predicoes>=0.5=26, acertos(IoU 0.1)=23
+[RTN] rtn/aval > teste c4 15/15: arquivo=S8F20.jpg, anotadas=28, predicoes>=0.5=31, acertos(IoU 0.1)=26
+[RTN] fl/teste > limiar 0.50 (tese): PRECISION=0.7866, RECALL=0.9186, F1=0.8475, AP_TESE=0.8691, AP_VOC=0.9232, AP50=0.6984, F1_IOU50=0.7318, THRESHOLD=0.5000, PREDICTIONS=717.0000, GROUND_TRUTH=614.0000
+[RTN] fl/teste > limiar 0.60 (escolhido na validacao): PRECISION=0.8496, RECALL=0.8648, F1=0.8571, AP_TESE=0.8256, AP_VOC=0.9232, AP50=0.6984, F1_IOU50=0.7377, THRESHOLD=0.6000, PREDICTIONS=625.0000, GROUND_TRUTH=614.0000
+[RTN] fl/teste > referencia centralizada (optunaFocalF1, Flautim 2.0): P=0.8546, R=0.8713, F1=0.8629, AP_TESE=0.8427, AP_VOC=0.9369
+[RTN] INICIO: escalabilidade da agregacao
+[RTN] tracker > escalabilidade N=5: agregacao=0.034s +- 0.000s, RAM +112 MiB (modelos em memoria=969 MiB)
+[RTN] tracker > escalabilidade N=10: agregacao=0.050s +- 0.002s, RAM +112 MiB (modelos em memoria=1662 MiB)
+[RTN] OK: escalabilidade da agregacao | 0.8s
+[codecarbon WARNING @ 09:55:46] Tracker already stopped or never started.
+[RTN] tracker > CodeCarbon nao fechou o run (ver o aviso acima); usando os totais acumulados: 0.000 kWh
+[RTN] tracker > ===== resumo de custo =====
+[RTN] tracker > | parametros do modelo | 36,352,630 |
+[RTN] tracker > | tamanho do modelo (fp32) | 145.6 MB |
+[RTN] tracker > | comunicacao total | 43.56 GB (download 21.78 + upload 21.78) |
+[RTN] tracker > | treino local medio por cliente/rodada | 8.4 s |
+[RTN] tracker > | tempo medio por epoca local | 8.4 s |
+[RTN] tracker > | pico de VRAM num cliente | 2652 MiB |
+[RTN] tracker > | pico de RAM (processo) | 5721 MiB |
+[RTN] tracker > | energia da GPU nos clientes | 75.8 Wh (nvml-contador) |
+[RTN] tracker > | agregacao media por rodada | 0.04 s |
+[RTN] tracker > | pico de RAM na agregacao | +136 MiB medidos; 969 MiB de modelos (N recebidos + global + novo) |
+[RTN] tracker > | escalabilidade (N: s) | 5: 0.034, 10: 0.050 |
+[RTN] tracker > | CodeCarbon (run inteiro) | 0.000 kWh, nan kgCO2eq |
+[RTN] rtn/run > execucao finalizada
