@@ -1,0 +1,39 @@
+{
+  "estrategia": "fedavg",
+  "params": {
+    "trainable_layers": 5,
+    "warmup_steps": 300,
+    "learning_rate": 0.0019415041246955004,
+    "momentum": 0.9481744067950815,
+    "weight_decay": 0.0003462732784236152,
+    "grad_clip": 5.0,
+    "batch_size": 4,
+    "focal_alpha": 0.6,
+    "focal_gamma": 1.5,
+    "fg_iou": 0.4,
+    "nms_thresh": 0.3,
+    "merge_nms": 0.25
+  },
+  "rodadas": 30,
+  "epocas_locais": 1,
+  "clientes": 5,
+  "particao": "lamina",
+  "metricas": {
+    "PRECISION": 0.8338323353293413,
+    "RECALL": 0.9071661237785016,
+    "F1": 0.8689547581903276,
+    "AP_TESE": 0.8659150890919195,
+    "AP_VOC": 0.9256095852511165,
+    "AP50": 0.6988098883573979,
+    "F1_IOU50": 0.7410296411856474,
+    "THRESHOLD": 0.5,
+    "PREDICTIONS": 668.0,
+    "GROUND_TRUTH": 614.0,
+    "PRECISION_VAL_THRESHOLD": 0.8900523560209425,
+    "RECALL_VAL_THRESHOLD": 0.8306188925081434,
+    "F1_VAL_THRESHOLD": 0.8593091828138163,
+    "AP_TESE_VAL_THRESHOLD": 0.8010925343354661,
+    "VAL_THRESHOLD": 0.6,
+    "MELHOR_RODADA": 20.0
+  }
+}
