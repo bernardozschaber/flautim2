@@ -1,0 +1,27 @@
+[
+  {
+    "semente": 42,
+    "status": "ok",
+    "duracao_s": 1452.7685809135437
+  },
+  {
+    "semente": 43,
+    "status": "ok",
+    "duracao_s": 1382.0215737819672
+  },
+  {
+    "semente": 44,
+    "status": "ok",
+    "duracao_s": 1371.844405412674
+  },
+  {
+    "semente": 45,
+    "status": "ok",
+    "duracao_s": 1374.7421991825104
+  },
+  {
+    "semente": 46,
+    "status": "ok",
+    "duracao_s": 1373.210345506668
+  }
+]
