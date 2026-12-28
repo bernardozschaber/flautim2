@@ -1,5 +1,11 @@
 # Resultados: RetinaNet federado (FedAvg, FedProx, FedNova, FedBN)
 
+> **Atenção:** este relatório descreve os pilotos de 2026-12-07 (semente única).
+> Os tempos e a energia deles estão inflados pela configuração errada de threads.
+> Os números válidos são as médias das sementes 42-46 em
+> `retinanet/ferramentas/artigo/` (`teste_ic.csv`, `teste_por_semente.csv`,
+> `custos.csv`), geradas por `retinanet/ferramentas/resultados_artigo.py`.
+
 Jobs `tb-fedavg`, `tb-retinanet-fedprox`, `tb-retinanet-fednova` e `tb-retinanet-fedbn`, rodados em 07/12/2026 numa NVIDIA H200 inteira.
 
 **Configuração:**
