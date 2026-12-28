@@ -1,9 +1,15 @@
 """Tabelas, figuras e testes estatisticos da secao Results do artigo (RetinaNet).
 
 Le apenas o que ja esta no repositorio:
-  - centralizado/optunaFocalF1/outputs/{results.csv,output.txt,optuna/test_metrics.json}
-  - federado/<estrategia>/outputs/piloto-2026-12-07/{results.csv,output.txt,test_metrics.json,tracker/}
+  - federado/<estrategia>/outputs/seed_<s>/ (sementes 42-46, mesmo split)
+  - centralizado/sementes/outputs/seed_<s>/ ou, enquanto elas nao existem, o
+    run unico de centralizado/optunaFocalF1/outputs/ (semente 42)
   - federado/<estrategia>_dp/outputs/v1-2026-12-10/ (DP-SGD, epsilon = 8)
+
+Uma estrategia sem nenhuma seed_<s> fica de fora ("--" nas tabelas): os
+pilotos de 2026-12-07 nao entram, porque sao de semente unica e rodaram com
+as threads do torch erradas (tempo e energia inflados). Para incluir runs
+novos basta colocar as pastas no lugar e rodar o script de novo.
 
 O output.txt traz, para cada uma das 40 imagens de teste, o numero de
 bacilos anotados, de predicoes com score >= 0,5 e de acertos (IoU 0,1).
@@ -23,7 +29,7 @@ import argparse
 import csv
 import json
 import re
-from datetime import datetime
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -52,17 +58,17 @@ LINHA_CLIENTE = re.compile(r"fl/dados > cliente (\d+): laminas=\[([^\]]*)\]")
 
 
 # ----------------------------------------------------------------- leitura
-PILOTO = "piloto-2026-12-07"   # runs de semente unica (42), antes das repeticoes
+def runs(exp):
+    """Pastas de resultado de um metodo, uma por semente."""
+    if exp == "central":
+        return sorted((RAIZ / "centralizado/sementes/outputs").glob("seed_*")) or [CENTRAL]
+    return sorted((RAIZ / "federado" / exp / "outputs").glob("seed_*"))
 
 
-def pasta(exp):
-    return CENTRAL if exp == "central" else RAIZ / "federado" / exp / "outputs" / PILOTO
-
-
-def por_imagem(exp):
+def por_imagem(run):
     """(nome, lamina, anotadas, predicoes, acertos) das imagens de teste."""
     linhas = []
-    for texto in (pasta(exp) / "output.txt").read_text(errors="replace").splitlines():
+    for texto in (run / "output.txt").read_text(errors="replace").splitlines():
         m = LINHA_TESTE.search(texto)
         if m:
             nome = m.group(3)
@@ -70,14 +76,21 @@ def por_imagem(exp):
             linhas.append((nome, lamina.group(1) if lamina else "?",
                            int(m.group(4)), int(m.group(6)), int(m.group(8))))
     if len(linhas) != 40:
-        raise SystemExit(f"{exp}: esperava 40 imagens de teste, achei {len(linhas)}")
-    return linhas
+        raise SystemExit(f"{run}: esperava 40 imagens de teste, achei {len(linhas)}")
+    return sorted(linhas)
 
 
-def metricas_teste(exp):
-    if exp == "central":
-        return json.loads((CENTRAL / "optuna/test_metrics.json").read_text())["metricas"]
-    return json.loads((pasta(exp) / "test_metrics.json").read_text())["metricas"]
+def metricas_teste(run):
+    caminho = run / "test_metrics.json"
+    if not caminho.exists():
+        caminho = run / "optuna/test_metrics.json"
+    return json.loads(caminho.read_text())["metricas"]
+
+
+def ms(valores):
+    """Media e desvio padrao amostral (nan com um valor so)."""
+    v = np.asarray(valores, dtype=float)
+    return float(v.mean()), float(v.std(ddof=1)) if len(v) > 1 else float("nan")
 
 
 def ler_csv(caminho):
@@ -86,32 +99,26 @@ def ler_csv(caminho):
 
 
 def curva(exp, chave):
-    linhas = ler_csv(pasta(exp) / "results.csv")
+    """Rodadas e matriz (sementes, rodadas) da metrica de validacao."""
     eixo = "epoch" if exp == "central" else "rodada"
-    xs, ys = [], []
-    for linha in linhas:
-        if linha.get(chave):
-            xs.append(int(linha[eixo]))
-            ys.append(float(linha[chave]))
+    xs, ys = None, []
+    for run in runs(exp):
+        linhas = [l for l in ler_csv(run / "results.csv") if l.get(chave)]
+        x = [int(l[eixo]) for l in linhas]
+        assert xs is None or x == xs, run
+        xs = x
+        ys.append([float(l[chave]) for l in linhas])
     return np.array(xs), np.array(ys)
 
 
 def donos_das_laminas():
     donos = {}
-    for texto in (pasta("fedavg") / "output.txt").read_text(errors="replace").splitlines():
+    for texto in (runs("fedavg")[0] / "output.txt").read_text(errors="replace").splitlines():
         m = LINHA_CLIENTE.search(texto)
         if m:
             for lam in re.findall(r"'(S\d+)'", m.group(2)):
                 donos[lam] = int(m.group(1))
     return donos
-
-
-def duracao_central_h():
-    linhas = ler_csv(CENTRAL / "results.csv")
-    t = [datetime.strptime(l["timestamp"], "%Y-%m-%d %H:%M:%S") for l in linhas]
-    # a primeira linha e gravada ao fim da epoca 1: soma a duracao media de uma epoca
-    total = (t[-1] - t[0]).total_seconds() * len(t) / (len(t) - 1)
-    return total / 3600
 
 
 # ------------------------------------------------------------- estatistica
@@ -122,8 +129,9 @@ def prf(anot, pred, acer):
     return p, r, f
 
 
-def matriz(linhas):
-    return np.array([[a, p, h] for _, _, a, p, h in linhas], dtype=np.float64)
+def matriz(por_run):
+    """(sementes, imagens, 3): anotadas, predicoes e acertos."""
+    return np.array([[l[2:] for l in linhas] for linhas in por_run], dtype=np.float64)
 
 
 def prf_vetorizado(somas):
@@ -134,24 +142,55 @@ def prf_vetorizado(somas):
     return np.stack([prec, rec, f1], axis=-1)
 
 
+def reamostrar(m, imgs, rng):
+    """F1/P/R medios sobre sementes, reamostrando sementes e imagens (imgs: B x n)."""
+    s = rng.integers(0, len(m), size=(B, len(m)))
+    # somas[b, k] = contagens da semente s[b, k] nas imagens imgs[b]
+    somas = m[s[:, :, None], imgs[:, None, :]].sum(axis=2)
+    return prf_vetorizado(somas).mean(axis=1)
+
+
 def bootstrap_ic(m, rng):
-    idx = rng.integers(0, len(m), size=(B, len(m)))
-    est = prf_vetorizado(m[idx].sum(axis=1))
-    return np.percentile(est, [2.5, 97.5], axis=0)  # (2, 3)
+    imgs = rng.integers(0, m.shape[1], size=(B, m.shape[1]))
+    return np.percentile(reamostrar(m, imgs, rng), [2.5, 97.5], axis=0)  # (2, 3)
+
+
+def f1_medio(m):
+    return prf_vetorizado(m.sum(axis=-2))[..., 2].mean(axis=-1)
 
 
 def teste_pareado(ma, mb, rng):
-    """Diferenca de F1 (a - b) pareada por imagem: IC bootstrap e permutacao."""
-    obs = prf_vetorizado(ma.sum(0))[2] - prf_vetorizado(mb.sum(0))[2]
-    idx = rng.integers(0, len(ma), size=(B, len(ma)))
-    dif = prf_vetorizado(ma[idx].sum(1))[:, 2] - prf_vetorizado(mb[idx].sum(1))[:, 2]
+    """Diferenca do F1 medio (a - b).
+
+    IC: bootstrap das imagens (as mesmas para os dois) e das sementes de cada um.
+    p_img: permutacao por imagem, trocando o bloco inteiro de sementes; exige o
+    mesmo numero de sementes, entao com runs diferentes troca as contagens
+    medias por semente (so ocorre com o centralizado de semente unica).
+    p_sem: permutacao exata dos rotulos das sementes (nan com semente unica).
+    """
+    obs = f1_medio(ma) - f1_medio(mb)
+    n = ma.shape[1]
+    imgs = rng.integers(0, n, size=(B, n))
+    dif = reamostrar(ma, imgs, rng)[:, 2] - reamostrar(mb, imgs, rng)[:, 2]
     ic = np.percentile(dif, [2.5, 97.5])
-    troca = rng.random((PERMUTACOES, len(ma))) < 0.5
-    pa = np.where(troca[..., None], mb[None], ma[None]).sum(1)
-    pb = np.where(troca[..., None], ma[None], mb[None]).sum(1)
-    perm = prf_vetorizado(pa)[:, 2] - prf_vetorizado(pb)[:, 2]
-    p = (np.sum(np.abs(perm) >= abs(obs) - 1e-12) + 1) / (PERMUTACOES + 1)
-    return obs, ic, p
+
+    xa, xb = (ma, mb) if len(ma) == len(mb) else (ma.mean(0, keepdims=True), mb.mean(0, keepdims=True))
+    ref = f1_medio(xa) - f1_medio(xb)
+    troca = (rng.random((PERMUTACOES, n)) < 0.5)[:, None, :, None]
+    perm = np.concatenate([
+        f1_medio(np.where(t, xb, xa)) - f1_medio(np.where(t, xa, xb))
+        for t in np.array_split(troca, 20)])
+    p_img = (np.sum(np.abs(perm) >= abs(ref) - 1e-12) + 1) / (PERMUTACOES + 1)
+
+    p_sem = float("nan")
+    if len(ma) > 1 and len(mb) > 1:
+        f = np.concatenate([prf_vetorizado(m.sum(1))[:, 2] for m in (ma, mb)])
+        difs = []
+        for grupo in combinations(range(len(f)), len(ma)):
+            dentro = np.isin(np.arange(len(f)), grupo)
+            difs.append(f[dentro].mean() - f[~dentro].mean())
+        p_sem = float(np.mean(np.abs(difs) >= abs(obs) - 1e-12))
+    return obs, ic, p_img, p_sem
 
 
 def holm(ps):
@@ -186,9 +225,14 @@ def fig_curvas(plt, figuras):
     fig, (a, b) = plt.subplots(2, 1, figsize=(3.3, 3.6), sharex=True,
                                gridspec_kw={"height_ratios": [1.6, 1]})
     xc, yc = curva("central", "val_AP_VOC")
+    yc = yc.mean(axis=0)
     a.plot(xc, yc, color=CINZA, lw=1.2, ls="--", label="Centralized", zorder=3)
     for e in ESTRATEGIAS:
-        x, y = curva(e, "val_AP_VOC")
+        if not runs(e):
+            continue
+        x, ys = curva(e, "val_AP_VOC")
+        y, dp = ys.mean(axis=0), ys.std(axis=0, ddof=1)
+        a.fill_between(x, y - dp, y + dp, color=CORES[e], alpha=0.18, lw=0)
         a.plot(x, y, color=CORES[e], lw=1.2, marker=MARCADORES[e], ms=2.6,
                markevery=3, label=NOMES[e])
         comum = np.intersect1d(x, xc)
@@ -220,17 +264,21 @@ def ler_outros():
     return linhas
 
 
-def fig_pareto(plt, figuras, custos, testes, outros):
+def fig_pareto(plt, figuras, custos, testes, outros, feitas):
     """AP50 de teste x comunicacao total (log), todos os detectores e estrategias."""
-    pontos = [("RetinaNet", e, custos[e]["comunicacao_gb"], testes[e]["AP50"]) for e in ESTRATEGIAS]
+    pontos = [("RetinaNet", e, custos[e]["comunicacao_gb"], testes[e]["AP50"][0]) for e in feitas]
     pontos += [(o["modelo"], o["metodo"], o["comunicacao_gb"], o["ap50"]) for o in outros]
     fig, ax = plt.subplots(figsize=(3.3, 2.4))
-    ap_c = testes["central"]["AP50"]
+    ap_c = testes["central"]["AP50"][0]
     ax.axhline(ap_c, color=COR_DETECTOR["RetinaNet"], lw=0.9, ls="--", zorder=1)
-    ax.text(5.6, ap_c + 0.002, "RetinaNet, centralized", color=TEXTO, fontsize=6.5, va="bottom")
+    ax.text(4.4, ap_c + 0.002, "RetinaNet, centralized", color=TEXTO, fontsize=6.5, va="bottom")
     for modelo, metodo, x, y in pontos:
         ax.scatter([x], [y], s=26, color=COR_DETECTOR[modelo], marker=MARCADORES[metodo],
                    edgecolor="white", linewidth=0.8, zorder=3)
+    for e in feitas:   # desvio entre sementes (os outros detectores tem um run so)
+        ax.errorbar([custos[e]["comunicacao_gb"]], [testes[e]["AP50"][0]],
+                    yerr=[testes[e]["AP50"][1]], color=COR_DETECTOR["RetinaNet"],
+                    lw=0.8, zorder=2)
     fronteira, melhor = [], -1.0
     for modelo, metodo, x, y in sorted(pontos, key=lambda p: (p[2], -p[3])):
         if y > melhor:
@@ -240,12 +288,12 @@ def fig_pareto(plt, figuras, custos, testes, outros):
     for modelo in DETECTORES:
         xs = [x for m, _, x, _ in pontos if m == modelo]
         ys = [y for m, _, _, y in pontos if m == modelo]
-        ax.annotate(modelo, (np_media(xs), min(ys)), xytext=(0, -9), textcoords="offset points",
+        ax.annotate(modelo, (np_media(xs), min(ys)), xytext=(0, -16 if modelo == "RetinaNet" else -9), textcoords="offset points",
                     ha="center", va="top", fontsize=7, color=TEXTO)
     ax.set_xscale("log")
     ax.set_xticks([5, 10, 20, 50, 100])
     ax.set_xticklabels(["5", "10", "20", "50", "100"])
-    ax.set_xlim(5, 130)
+    ax.set_xlim(4, 140)
     ax.set_ylim(0.64, 0.76)
     ax.set_xlabel("Total communication (GB, log scale)")
     ax.set_ylabel(r"Test AP$_{0.5}$")
@@ -262,54 +310,59 @@ def np_media(valores):
     return float(np.exp(np.mean(np.log(valores))))
 
 
-def tabela_detectores(testes, custos, outros):
+def tabela_detectores(testes, custos, outros, feitas):
     """Todos os detectores: desempenho (IoU 0,1 e AP50) e custo do treino federado."""
-    linhas = []
-    for e in ESTRATEGIAS:
-        t, c = testes[e], custos[e]
-        linhas.append({"modelo": "RetinaNet", "metodo": e, "precision": t["PRECISION"],
-                       "recall": t["RECALL"], "f1": t["F1"], "ap50": t["AP50"],
-                       "treino_cliente_rodada_s": c["treino_cr_s"],
-                       "pico_gpu_gib": c["vram_mib"] / 1024,
-                       "energia_mj": c["energia_gpu_wh"] * 3600 / 1e6,
-                       "comunicacao_gb": c["comunicacao_gb"], "rodadas": c["rodadas"]})
-    linhas += outros
-    centrais = {"RetinaNet": testes["central"]}
+    chaves = ("PRECISION", "RECALL", "F1", "AP50")
     corpo = []
     for modelo in DETECTORES:
-        do_modelo = {l["metodo"]: l for l in linhas if l["modelo"] == modelo}
-        melhor_f1 = max(l["f1"] for l in do_modelo.values())
-        melhor_ap = max(l["ap50"] for l in do_modelo.values())
-        rodadas = int(next(iter(do_modelo.values()))["rodadas"])
+        do_modelo = {}
+        if modelo == "RetinaNet":
+            for e in feitas:
+                c = custos[e]
+                do_modelo[e] = ([testes[e][k] for k in chaves],
+                                [c["treino_cr_s"], c["vram_mib"] / 1024,
+                                 c["energia_gpu_wh"] * 3600 / 1e6, c["comunicacao_gb"], c["rodadas"]])
+        for o in outros:
+            if o["modelo"] == modelo:
+                do_modelo[o["metodo"]] = (
+                    [(o[k], float("nan")) for k in ("precision", "recall", "f1", "ap50")],
+                    [o["treino_cliente_rodada_s"], o["pico_gpu_gib"], o["energia_mj"],
+                     o["comunicacao_gb"], o["rodadas"]])
+        melhor = {i: max(d[0][i][0] for d in do_modelo.values()) for i in (2, 3)}
+        rodadas = int(next(iter(do_modelo.values()))[1][4])
         nome = modelo.replace("EfficientDet-D0", "EffDet-D0")
-        corpo.append(rf"\multicolumn{{10}}{{l}}{{\textit{{{nome}}} ({rodadas} rounds)}} \\")
-        cen = centrais.get(modelo)
-        if cen:
-            corpo.append(rf"\quad Centralized & {f3(cen['PRECISION'])} & {f3(cen['RECALL'])} & "
-                         rf"{f3(cen['F1'])} & {f3(cen['AP50'])} & -- & -- & -- & -- & -- \\")
+        nota = f"{rodadas} rounds, " + ("5 seeds" if modelo == "RetinaNet" else "1 seed")
+        corpo.append(rf"\multicolumn{{10}}{{l}}{{\textit{{{nome}}} ({nota})}} \\")
+        if modelo == "RetinaNet":
+            unico = r"$^\dagger$" if len(runs("central")) == 1 else ""
+            corpo.append(rf"\quad Centralized{unico} & " +
+                         " & ".join(cel(testes["central"][k]) for k in chaves) +
+                         r" & -- & -- & -- & -- & -- \\")
         else:
             corpo.append(f"% TODO: baseline centralizado do {modelo} (os colegas vao mandar)")
             corpo.append(r"\quad Centralized & -- & -- & -- & -- & -- & -- & -- & -- & -- \\")
         for e in ESTRATEGIAS:
-            l = do_modelo[e]
-            f1 = f3(l["f1"]) if l["f1"] < melhor_f1 - 1e-9 else rf"\textbf{{{f3(l['f1'])}}}"
-            ap = f3(l["ap50"]) if l["ap50"] < melhor_ap - 1e-9 else rf"\textbf{{{f3(l['ap50'])}}}"
-            corpo.append(
-                f"\\quad {NOMES[e]} & {f3(l['precision'])} & {f3(l['recall'])} & {f1} & {ap} & "
-                f"{l['treino_cliente_rodada_s']:.1f} & {l['pico_gpu_gib']:.2f} & "
-                f"{l['energia_mj']:.2f} & {l['comunicacao_gb']:.2f} & "
-                f"{l['comunicacao_gb'] / l['rodadas']:.2f} \\\\")
+            if e not in do_modelo:
+                corpo.append(f"% TODO: {NOMES[e]} do {modelo} ainda sem as sementes")
+                corpo.append(rf"\quad {NOMES[e]} & " + " & ".join(["--"] * 9) + r" \\")
+                continue
+            des, (treino, gpu, energia, com, rod) = do_modelo[e]
+            cels = [cel(v, i in melhor and v[0] >= melhor[i] - 1e-9) for i, v in enumerate(des)]
+            corpo.append(f"\\quad {NOMES[e]} & " + " & ".join(cels) +
+                         f" & {treino:.1f} & {gpu:.2f} & {energia:.2f} & {com:.2f} & {com / rod:.2f} \\\\")
         corpo.append(r"\midrule")
     corpo.pop()
+    unico = (r" $^\dagger$Single run (seed 42)." if len(runs("central")) == 1 else "")
     return "\n".join([
         r"\begin{table*}[t]", r"\centering",
         r"\caption{Test performance and cost of the three detectors (5 clients, slide-based "
-        r"partition, 1 local epoch per round). Precision, recall and F1 at score threshold 0.5 "
+        r"partition, 1 local epoch per round). RetinaNet: mean $\pm$ standard deviation over five "
+        r"training seeds on a fixed split. Precision, recall and F1 at score threshold 0.5 "
         r"and IoU 0.1; AP$_{0.5}$ is all-point average precision at IoU 0.5. Train: mean client "
         r"training time per round. GPU: peak client memory. Energy: total GPU energy of client "
         r"training. Comm.: total download and upload of fp32 weights, also per round. Best "
-        r"federated F1 and AP$_{0.5}$ of each detector in bold.}",
-        r"\label{tab:detectors}", r"\small",
+        r"federated F1 and AP$_{0.5}$ of each detector in bold." + unico + "}",
+        r"\label{tab:detectors}", r"\small", r"\setlength{\tabcolsep}{4.5pt}",
         r"\begin{tabular}{lccccccccc}", r"\toprule",
         r" & & & & & Train & GPU & Energy & Comm. & Comm./rd \\",
         r"Method & Prec. & Recall & F1 & AP$_{0.5}$ & (s) & (GiB) & (MJ) & (GB) & (GB) \\",
@@ -319,6 +372,12 @@ def tabela_detectores(testes, custos, outros):
 # ----------------------------------------------------------------- tabelas
 def f3(v):
     return f"{v:.3f}"
+
+
+def cel(media_dp, negrito=False):
+    m, d = media_dp
+    txt = rf"\textbf{{{f3(m)}}}" if negrito else f3(m)
+    return txt if np.isnan(d) else txt + rf"\,{{\scriptsize$\pm${f3(d)[1:]}}}"
 
 
 def escrever(caminho, texto):
@@ -335,72 +394,89 @@ def main():
     for p in (args.figuras, args.tabelas, args.dados):
         p.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(SEMENTE)
-    exps = ["central"] + ESTRATEGIAS
+    feitas = [e for e in ESTRATEGIAS if runs(e)]
+    exps = ["central"] + feitas
+    for e in ["central"] + ESTRATEGIAS:
+        print(f"{NOMES[e]}: {len(runs(e))} run(s)" + ("" if runs(e) else " -> FORA das tabelas"))
 
-    imagens = {e: por_imagem(e) for e in exps}
-    nomes_ref = [l[0] for l in imagens["central"]]
+    imagens = {e: [por_imagem(r) for r in runs(e)] for e in exps}
+    ref = [(l[0], l[2]) for l in imagens["central"][0]]
     for e in exps:
-        assert sorted(l[0] for l in imagens[e]) == sorted(nomes_ref), e
-        imagens[e] = sorted(imagens[e], key=lambda l: nomes_ref.index(l[0]))
+        for linhas in imagens[e]:
+            assert [(l[0], l[2]) for l in linhas] == ref, e   # mesmas imagens e anotacoes
     mats = {e: matriz(imagens[e]) for e in exps}
-    testes = {e: metricas_teste(e) for e in exps}
+    brutos = {e: [metricas_teste(r) for r in runs(e)] for e in exps}
 
     # conferencia: o micro-F1 recalculado do log bate com o test_metrics.json
     for e in exps:
-        p, r, f = prf(*mats[e].sum(0))
-        assert abs(f - testes[e]["F1"]) < 1e-6, (e, f, testes[e]["F1"])
+        for m, t in zip(mats[e], brutos[e]):
+            assert abs(prf(*m.sum(0))[2] - t["F1"]) < 1e-6, (e, t["F1"])
+    testes = {e: {k: ms([t[k] for t in brutos[e]])
+                  for k in ("PRECISION", "RECALL", "F1", "AP_VOC", "AP_TESE", "AP50")} for e in exps}
 
-    # ---- Bloco A/B: desempenho no teste com IC bootstrap e gap
+    # ---- Bloco A/B: desempenho no teste com IC bootstrap (sementes e imagens)
     ics = {e: bootstrap_ic(mats[e], rng) for e in exps}
     linhas_a = []
     for e in exps:
-        t = testes[e]
-        lo, hi = ics[e]
+        t, (lo, hi) = testes[e], ics[e]
         linhas_a.append({
-            "metodo": NOMES[e], "precision": t["PRECISION"], "recall": t["RECALL"],
-            "f1": t["F1"], "f1_ic_lo": lo[2], "f1_ic_hi": hi[2],
-            "recall_ic_lo": lo[1], "recall_ic_hi": hi[1],
-            "ap01": t["AP_VOC"], "ap_tese": t["AP_TESE"], "ap50": t["AP50"],
-            "melhor_rodada": t.get("MELHOR_RODADA", ""),
+            "metodo": NOMES[e], "sementes": len(runs(e)),
+            **{f"{n}{suf}": t[k][i] for n, k in
+               (("precision", "PRECISION"), ("recall", "RECALL"), ("f1", "F1"), ("ap01", "AP_VOC"),
+                ("ap_tese", "AP_TESE"), ("ap50", "AP50")) for i, suf in enumerate(("", "_dp"))},
+            "f1_ic_lo": lo[2], "f1_ic_hi": hi[2], "recall_ic_lo": lo[1], "recall_ic_hi": hi[1],
         })
+    linhas_s = [{"metodo": NOMES[e], "run": r.name if r != CENTRAL else "optunaFocalF1 (42)",
+                 **{k.lower(): v for k, v in t.items()}}
+                for e in exps for r, t in zip(runs(e), brutos[e])]
 
     # ---- testes pareados: cada estrategia x centralizado, e x FedAvg
-    pares = [(e, "central") for e in ESTRATEGIAS] + [(e, "fedavg") for e in ESTRATEGIAS[1:]]
+    pares = [(e, "central") for e in feitas] + [(e, "fedavg") for e in feitas if e != "fedavg"]
     res = [(a_, b_, *teste_pareado(mats[a_], mats[b_], rng)) for a_, b_ in pares]
-    p_holm = np.concatenate([holm([r[4] for r in res[:4]]), holm([r[4] for r in res[4:]])])
+    # Holm sobre o maior dos dois p: so conta como efeito o que resiste a trocar
+    # as imagens E as sementes.
+    p_max = [np.nanmax([r[4], r[5]]) for r in res]
+    corte = len(feitas)
+    p_holm = np.concatenate([holm(p_max[:corte]), holm(p_max[corte:])])
     linhas_t = [{"a": NOMES[a_], "b": NOMES[b_], "delta_f1": d, "ic_lo": ic[0], "ic_hi": ic[1],
-                 "p_perm": p, "p_holm": ph}
-                for (a_, b_, d, ic, p), ph in zip(res, p_holm)]
+                 "p_img": pi, "p_sem": ps, "p_holm": ph}
+                for (a_, b_, d, ic, pi, ps), ph in zip(res, p_holm)]
 
-    # ---- Bloco C: custos
+    # ---- Bloco C: custos (media entre sementes)
     custos = {}
-    for e in ESTRATEGIAS:
-        r = json.loads((pasta(e) / "tracker/resumo.json").read_text())
+    for e in feitas:
+        rs = [json.loads((r / "tracker/resumo.json").read_text()) for r in runs(e)]
+        media = lambda f: ms([f(r) for r in rs])[0]
         custos[e] = {
-            "mb_envio": r["mb_por_envio"], "comunicacao_gb": r["comunicacao_total_gb"],
-            "duracao_h": r["duracao_total_s"] / 3600,
-            "treino_clientes_h": r["tempo_treino_clientes_total_s"] / 3600,
-            "energia_gpu_wh": r["energia_gpu_clientes_total_wh"],
-            "vram_mib": r["pico_vram_cliente_mib"],
-            "agreg_medio_s": r["tempo_agregacao_medio_s"],
-            "agreg_n5_s": r["escalabilidade"]["5"], "agreg_n10_s": r["escalabilidade"]["10"],
-            "treino_cr_s": r["tempo_treino_cliente_rodada_medio_s"],
-            "rodadas": r["rodadas"],
+            "mb_envio": media(lambda r: r["mb_por_envio"]),
+            "comunicacao_gb": media(lambda r: r["comunicacao_total_gb"]),
+            "duracao_h": media(lambda r: r["duracao_total_s"] / 3600),
+            "treino_clientes_h": media(lambda r: r["tempo_treino_clientes_total_s"] / 3600),
+            "energia_gpu_wh": media(lambda r: r["energia_gpu_clientes_total_wh"]),
+            "vram_mib": media(lambda r: r["pico_vram_cliente_mib"]),
+            "agreg_medio_s": media(lambda r: r["tempo_agregacao_medio_s"]),
+            "agreg_n5_s": media(lambda r: r["escalabilidade"]["5"]),
+            "agreg_n10_s": media(lambda r: r["escalabilidade"]["10"]),
+            "treino_cr_s": media(lambda r: r["tempo_treino_cliente_rodada_medio_s"]),
+            "treino_cr_s_dp": ms([r["tempo_treino_cliente_rodada_medio_s"] for r in rs])[1],
+            "energia_gpu_wh_dp": ms([r["energia_gpu_clientes_total_wh"] for r in rs])[1],
+            "rodadas": rs[0]["rodadas"],
         }
-    custos["central"] = {"duracao_h": duracao_central_h()}
 
     outros = ler_outros()
 
     # ---- Bloco D (sensibilidade por lamina)
     donos = donos_das_laminas()
-    laminas = sorted({l[1] for l in imagens["central"]}, key=lambda s: int(s[1:]))
-    tab_lam = {}
-    for lam in laminas:
-        tab_lam[lam] = {}
-        for e in exps:
-            sel = [l for l in imagens[e] if l[1] == lam]
-            a_, p_, h_ = (sum(l[i] for l in sel) for i in (2, 3, 4))
-            tab_lam[lam][e] = (len(sel), prf(a_, p_, h_)[1], a_)
+    base = imagens["central"][0]
+    laminas = sorted({l[1] for l in base}, key=lambda s: int(s[1:]))
+    contagem = {lam: (sum(l[1] == lam for l in base), sum(l[2] for l in base if l[1] == lam))
+                for lam in laminas}
+    rec = {}   # rec[metodo] = matriz (sementes, laminas)
+    for e in exps:
+        rec[e] = np.array([[sum(l[4] for l in linhas if l[1] == lam) / contagem[lam][1]
+                            for lam in laminas] for linhas in imagens[e]])
+    # amplitude por semente e depois media: comparavel entre 1 e 5 sementes
+    amplitude = {e: float((rec[e].max(1) - rec[e].min(1)).mean()) for e in exps}
 
     # ---- DP v1 (epsilon = 8)
     dp = {}
@@ -415,61 +491,74 @@ def main():
     # ---------------- CSVs
     def csv_out(nome, linhas):
         with open(args.dados / nome, "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(linhas[0]), restval="")
+            campos = list(dict.fromkeys(k for l in linhas for k in l))
+            w = csv.DictWriter(f, fieldnames=campos, restval="")
             w.writeheader()
             w.writerows(linhas)
         print(f"  {args.dados / nome}")
 
     print("dados:")
     csv_out("teste_ic.csv", linhas_a)
+    csv_out("teste_por_semente.csv", linhas_s)
     csv_out("testes_pareados.csv", linhas_t)
-    csv_out("custos.csv", [{"metodo": NOMES[e], **custos[e]} for e in ESTRATEGIAS + ["central"]])
+    csv_out("custos.csv", [{"metodo": NOMES[e], **custos[e]} for e in feitas])
     csv_out("recall_por_lamina.csv", [
-        {"lamina": lam, "cliente": donos.get(lam, ""), "imagens": tab_lam[lam]["central"][0],
-         "bacilos": tab_lam[lam]["central"][2],
-         **{NOMES[e]: tab_lam[lam][e][1] for e in exps}} for lam in laminas])
+        {"lamina": lam, "cliente": donos.get(lam, ""), "imagens": contagem[lam][0],
+         "bacilos": contagem[lam][1],
+         **{f"{NOMES[e]}{suf}": ms(rec[e][:, i])[j] for e in exps for j, suf in enumerate(("", "_dp"))}}
+        for i, lam in enumerate(laminas)])
     csv_out("dp_v1.csv", [{"metodo": NOMES[e], **dp[e]} for e in ESTRATEGIAS])
     csv_out("por_imagem.csv", [
-        {"metodo": NOMES[e], "imagem": l[0], "lamina": l[1], "anotadas": l[2],
-         "predicoes": l[3], "acertos": l[4]} for e in exps for l in imagens[e]])
+        {"metodo": NOMES[e], "run": r.name if r != CENTRAL else "42", "imagem": l[0], "lamina": l[1], "anotadas": l[2],
+         "predicoes": l[3], "acertos": l[4]} for e in exps
+        for r, linhas in zip(runs(e), imagens[e]) for l in linhas])
 
     # ---------------- tabelas LaTeX
     print("tabelas:")
-    escrever(args.tabelas / "detectors.tex", tabela_detectores(testes, custos, outros))
+    escrever(args.tabelas / "detectors.tex", tabela_detectores(testes, custos, outros, feitas))
 
     curto = {"Centralized": "Cent."}
+    def pv(p):
+        return "--" if np.isnan(p) else (r"$<$0.001" if p < 0.001 else f3(p))
     corpo = [f"{lt['a']} vs.\\ {curto.get(lt['b'], lt['b'])} & {lt['delta_f1']:+.3f} & "
-             f"[{lt['ic_lo']:+.3f}, {lt['ic_hi']:+.3f}] & {lt['p_perm']:.3f} & "
-             f"{lt['p_holm']:.3f} \\\\" for lt in linhas_t]
+             f"[{lt['ic_lo']:+.3f}, {lt['ic_hi']:+.3f}] & {pv(lt['p_img'])} & {pv(lt['p_sem'])} & "
+             f"{pv(lt['p_holm'])} \\\\" for lt in linhas_t]
+    nota = (" The centralized model has a single run, so its comparisons do not cover its "
+            "own seed variability." if len(runs("central")) == 1 else "")
     escrever(args.tabelas / "paired_tests.tex", "\n".join([
         r"\begin{table}[t]", r"\centering",
-        r"\caption{Paired comparisons of test F1, resampling the 40 test images. "
-        r"$p$: two-sided paired permutation test (10{,}000 permutations); "
-        r"$p_{\mathrm{Holm}}$: Holm-corrected within each family.}",
-        r"\label{tab:paired-tests}", r"\footnotesize", r"\setlength{\tabcolsep}{4pt}",
-        r"\begin{tabular}{lcccc}", r"\toprule",
-        r"Comparison & $\Delta$F1 & 95\% CI & $p$ & $p_{\mathrm{Holm}}$ \\", r"\midrule",
-        *corpo[:4], r"\midrule", *corpo[4:], r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]))
+        r"\caption{RetinaNet: differences in mean test F1. CI: 95\% bootstrap over test images "
+        r"and training seeds. $p_{\mathrm{img}}$: paired permutation of the two methods within "
+        r"each of the 40 images; $p_{\mathrm{seed}}$: exact permutation of the seed labels; "
+        r"$p_{\mathrm{H}}$: Holm correction, within each family, of the larger of the two." + nota + "}",
+        r"\label{tab:paired-tests}", r"\footnotesize", r"\setlength{\tabcolsep}{1.8pt}",
+        r"\begin{tabular}{@{}lccccc@{}}", r"\toprule",
+        r"Comparison & $\Delta$F1 & 95\% CI & $p_{\mathrm{img}}$ & $p_{\mathrm{seed}}$ & "
+        r"$p_{\mathrm{H}}$ \\", r"\midrule",
+        *corpo[:corte], r"\midrule", *corpo[corte:], r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]))
 
     corpo = []
-    for lam in laminas:
-        n, _, gt = tab_lam[lam]["central"]
-        vals = [tab_lam[lam][e][1] for e in exps]
-        melhor = max(vals)
-        cel = [f"\\textbf{{{f3(v)}}}" if abs(v - melhor) < 1e-12 else f3(v) for v in vals]
-        corpo.append(f"{lam} & {donos.get(lam, '--')} & {n} & {gt} & " + " & ".join(cel) + r" \\")
-    amp = [max(tab_lam[l][e][1] for l in laminas) - min(tab_lam[l][e][1] for l in laminas)
-           for e in exps]
+    for i, lam in enumerate(laminas):
+        vals = {e: rec[e][:, i].mean() for e in exps}
+        melhor = max(vals.values())
+        cels = ["--" if e not in vals else
+                f"\\textbf{{{f3(vals[e])}}}" if abs(vals[e] - melhor) < 1e-12 else f3(vals[e])
+                for e in ["central"] + ESTRATEGIAS]
+        corpo.append(f"{lam} & {donos.get(lam, '--')} & {contagem[lam][0]} & {contagem[lam][1]} & "
+                     + " & ".join(cels) + r" \\")
+    nota = " Centralized: single run." if len(runs("central")) == 1 else ""
     escrever(args.tabelas / "recall_per_slide.tex", "\n".join([
         r"\begin{table}[t]", r"\centering",
-        r"\caption{Test recall (sensitivity) per slide at score threshold 0.5. Cl.: federated "
-        r"client that owns the slide's training images; Img./Bac.: test images and annotated "
-        r"bacilli; Avg/Prox/Nova/BN: Fed* algorithms. Last row: range (max$-$min) across slides.}",
+        r"\caption{RetinaNet test recall (sensitivity) per slide at score threshold 0.5, mean over "
+        r"five seeds. Cl.: federated client that owns the slide's training images; Img./Bac.: test "
+        r"images and annotated bacilli; Avg/Prox/Nova/BN: Fed* algorithms. Last row: range "
+        r"(max$-$min) across slides, computed per seed and averaged." + nota + "}",
         r"\label{tab:recall-slide}", r"\footnotesize", r"\setlength{\tabcolsep}{2.4pt}",
-        r"\begin{tabular}{lccc" + "c" * len(exps) + "}", r"\toprule",
+        r"\begin{tabular}{lcccccccc}", r"\toprule",
         r"Slide & Cl. & Img. & Bac. & Cent. & Avg & Prox & Nova & BN \\",
         r"\midrule", *corpo, r"\midrule",
-        r"Range & & & & " + " & ".join(f3(v) for v in amp) + r" \\",
+        r"Range & & & & " + " & ".join(f3(amplitude[e]) if e in exps else "--"
+                                       for e in ["central"] + ESTRATEGIAS) + r" \\",
         r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]))
 
     corpo = [f"{NOMES[e]} & {f3(dp[e]['precision'])} & {f3(dp[e]['recall'])} & "
@@ -491,24 +580,38 @@ def main():
     estilo(plt)
     print("figuras:")
     fig_curvas(plt, args.figuras)
-    fig_pareto(plt, args.figuras, custos, testes, outros)
+    fig_pareto(plt, args.figuras, custos, testes, outros, feitas)
     for nome in ("curves_ap_round", "pareto_ap50_comm"):
         print(f"  {args.figuras / nome}.pdf")
 
     # ---------------- resumo no terminal
-    print("\nteste (F1 [IC 95%], AP_0.1):")
+    print("\nteste (media ± dp; F1 com IC 95% sobre sementes e imagens):")
     for la in linhas_a:
-        print(f"  {la['metodo']:12s} F1={la['f1']:.4f} [{la['f1_ic_lo']:.4f}, {la['f1_ic_hi']:.4f}] "
-              f"R={la['recall']:.4f} AP01={la['ap01']:.4f}")
+        print(f"  {la['metodo']:12s} F1={la['f1']:.4f}±{la['f1_dp']:.4f} "
+              f"[{la['f1_ic_lo']:.4f}, {la['f1_ic_hi']:.4f}] P={la['precision']:.4f} R={la['recall']:.4f} "
+              f"AP01={la['ap01']:.4f} AP50={la['ap50']:.4f}±{la['ap50_dp']:.4f}")
     print("pareados:")
     for lt in linhas_t:
         print(f"  {lt['a']:8s} vs {lt['b']:12s} dF1={lt['delta_f1']:+.4f} "
-              f"[{lt['ic_lo']:+.4f}, {lt['ic_hi']:+.4f}] p={lt['p_perm']:.4f} holm={lt['p_holm']:.4f}")
-    print("recall por lamina:")
-    for lam in laminas:
-        print(f"  {lam} (cliente {donos.get(lam, '-')}, {tab_lam[lam]['central'][0]} img, "
-              f"{tab_lam[lam]['central'][2]} bac): " +
-              " ".join(f"{NOMES[e]}={tab_lam[lam][e][1]:.3f}" for e in exps))
+              f"[{lt['ic_lo']:+.4f}, {lt['ic_hi']:+.4f}] p_img={lt['p_img']:.4f} "
+              f"p_sem={lt['p_sem']:.4f} holm={lt['p_holm']:.4f}")
+    print("recall por lamina (media [min, max] entre sementes):")
+    for i, lam in enumerate(laminas):
+        print(f"  {lam} (cliente {donos.get(lam, '-')}, {contagem[lam][0]} img, {contagem[lam][1]} bac): " +
+              " ".join(f"{NOMES[e]}={rec[e][:, i].mean():.3f}[{rec[e][:, i].min():.3f},{rec[e][:, i].max():.3f}]"
+                       for e in exps))
+    print("amplitude:", {NOMES[e]: round(v, 3) for e, v in amplitude.items()})
+    # convergencia: gap de AP_0.1 na validacao
+    xc, yc = curva("central", "val_AP_VOC")
+    yc = yc.mean(0)
+    print(f"validacao central: ep1={yc[0]:.3f} ep2={yc[1]:.3f} max={yc.max():.3f} (ep {xc[yc.argmax()]})")
+    for e in feitas:
+        x, ys = curva(e, "val_AP_VOC")
+        y = ys.mean(0)
+        gap = y - yc[np.isin(xc, x)]
+        print(f"  {NOMES[e]}: r1={y[0]:.3f} 90%_central_na_rodada={[int(x[np.argmax(l >= 0.9 * yc.max())]) for l in ys]} "
+              f"gap10+=[{gap[9:].min():+.3f}, {gap[9:].max():+.3f}] gap_ult10={gap[-10:].mean():+.4f} "
+              f"por_semente={np.round((ys - yc)[:, -10:].mean(1), 3).tolist()}")
     print("custos:", json.dumps(custos, indent=1))
     print("dp:", json.dumps(dp, indent=1))
 
